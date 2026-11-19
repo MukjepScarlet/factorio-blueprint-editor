@@ -1,5 +1,23 @@
 # Exporter validation and dataset review
 
+## Local Factorio 2.1.24 dataset
+
+From the repository root, run the following against a Factorio 2.1.24 Windows
+or Linux installation with Space Age. Node runs the exporter scenario with an
+isolated profile and copies the original PNG files referenced by the game.
+The output is local to this checkout and ignored by Git.
+
+```sh
+node tools/prepare-local-data.mjs --factorio-dir "/path/to/Factorio"
+npm run build:local
+```
+
+The source executable, base game and official modules must all report exactly
+2.1.24. The default locale is Simplified Chinese. Pass `--locale en` to select
+English or another installed locale code to select that language. The marker
+and `data.json` in `packages/exporter/data/local-2.1.24/` record the version.
+The original Basis dataset remains available for the standard upstream build.
+
 See [CONTRIBUTING](../../CONTRIBUTING.md#regenerating-the-sprite-data-optional)
 for installation and invocation. `FACTORIO_DIR` selects the installed version.
 Without it, the download fallback takes the latest stable `expansion` release

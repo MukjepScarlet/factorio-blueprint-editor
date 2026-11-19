@@ -16,7 +16,7 @@ import FD, {
 */
 
 /** The helpers only read the two fields; nothing else of a recipe is involved. */
-const recipe = (fields: Partial<RecipePrototype>): RecipePrototype =>
+const recipe = (fields: Partial<RecipePrototype> & { category?: string }): RecipePrototype =>
     ({ type: 'recipe', name: 'test', ...fields }) as RecipePrototype
 
 describe('recipeIngredients / recipeResults', () => {
@@ -63,7 +63,7 @@ describe('recipeIngredients / recipeResults', () => {
 describe('recipeCategories', () => {
     it("passes a 2.1 recipe's categories through", () => {
         const categories = ['organic', 'crafting']
-        const r = recipe({ categories } as unknown as Partial<RecipePrototype>)
+        const r = recipe({ categories })
 
         expect(recipeCategories(r)).toBe(categories)
     })

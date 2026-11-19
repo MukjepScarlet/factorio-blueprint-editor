@@ -424,7 +424,7 @@ async fn prepare_export(factorio_data: &Path) -> Result<ExportWorkspace, Box<dyn
     // real profile, including its mod list, settings, saves, or credentials.
     let mut mod_list = Vec::new();
     let mut dependencies = vec!["base >= 2.0.0".to_string()];
-    for name in ["base", "quality", "elevated-rails", "space-age"] {
+    for name in ["base", "quality", "elevated-rails", "recycler", "space-age"] {
         if factorio_data.join(name).join("info.json").is_file() {
             mod_list.push(serde_json::json!({ "name": name, "enabled": true }));
             if name != "base" {

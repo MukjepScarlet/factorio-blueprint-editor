@@ -32,6 +32,7 @@ import {
     shareLinkCopiedText,
 } from './sourceParams'
 import { storedJson } from './storage'
+import { Workspace } from './workspace'
 
 document.addEventListener('contextmenu', e => e.preventDefault())
 
@@ -52,6 +53,7 @@ function element<T extends HTMLElement = HTMLElement>(id: string): T {
 }
 
 const editor = new Editor()
+const workspace = Workspace.fromLocation(editor)
 
 /**
  * The loaded blueprint's entity by number, for the test hooks below. A miss
@@ -170,7 +172,7 @@ function saveBlob(blob: Blob, filename: string): void {
     setTimeout(() => URL.revokeObjectURL(link.href))
 }
 
-if (isMobile.any) {
+if (isMobile.any && !workspace) {
     createToast({
         text: 'Viewing in read-only mode. Editing features are not available on mobile devices.',
         type: 'warning',
@@ -225,6 +227,12 @@ let changeBookForIndexSelector: (bpOrBook: Book | Blueprint) => void
 let importGeneration = 0
 
 function importReplace(source?: string): Promise<boolean> {
+    if (workspace) {
+        return workspace.replace(source).catch(error => {
+            createToast({ text: String(error), type: 'warning' })
+            return false
+        })
+    }
     const generation = ++importGeneration
     loadingScreen.show()
 
@@ -246,7 +254,13 @@ function importReplace(source?: string): Promise<boolean> {
 function importAppend(source?: string): Promise<boolean> {
     return (source !== undefined ? Promise.resolve(source) : navigator.clipboard.readText())
         .then(getBlueprintOrBookFromSource)
-        .then(bp => editor.appendBlueprint(bp instanceof Book ? bp.selectBlueprint(0) : bp))
+        .then(bp => {
+            const selection = bp instanceof Book ? bp.selectBlueprint(0) : bp
+            if (workspace && (getAndClearLoadWarnings().length > 0 || selection.skippedWires)) {
+                throw new Error('这份蓝图含无法完整导入的内容，已取消追加。')
+            }
+            return editor.appendBlueprint(selection)
+        })
         .then(() => true)
         .catch(error => {
             createBPImportError(error)
@@ -257,7 +271,8 @@ function importAppend(source?: string): Promise<boolean> {
 function exportString(): boolean {
     if (bp.isEmpty()) return false
 
-    encode(book || bp)
+    const encoded = workspace ? workspace.encode() : encode(book || bp)
+    encoded
         .then(s => navigator.clipboard.writeText(s))
         .then(() => createToast({ text: 'Blueprint string copied to clipboard', type: 'success' }))
         .catch(error => createErrorMessage('Blueprint string could not be generated.', error))
@@ -281,7 +296,7 @@ function exportImage(): boolean {
  * use, but handing back the string instead of writing it to the clipboard. */
 function encodeCurrent(): Promise<string | undefined> {
     if (bp.isEmpty()) return Promise.resolve(undefined)
-    return encode(book || bp)
+    return workspace ? workspace.encode() : encode(book || bp)
 }
 
 /** For ExportDialog's Copy link button. A refused clipboard still hands the
@@ -290,7 +305,10 @@ function copyShareLink(): Promise<{ link: string; copied: boolean } | undefined>
     return encodeCurrent()
         .then(s => {
             if (s === undefined) return undefined
-            const link = buildShareLink(window.location.origin, s)
+            const link = buildShareLink(
+                window.location.origin + window.location.pathname.replace(/\/$/, ''),
+                s
+            )
             // Inside a `then` so a missing Clipboard API (an http page that
             // is not localhost has none) rejects into the refused branch
             // instead of throwing past it.
@@ -364,16 +382,24 @@ const quickActions: QuickActions = {
 }
 
 editor
-    .init(CANVAS, { quickActions, logger: createToast })
+    .init(CANVAS, { quickActions, logger: createToast, readOnly: workspace?.viewer })
     .then(() => {
         const quickbarItems = storedJson<string[]>('quickbarItemNames')
-        if (quickbarItems) {
+        if (!workspace?.viewer && quickbarItems) {
             editor.quickbarItems = quickbarItems
         }
 
-        registerActions()
-
-        changeBookForIndexSelector = initSettingsPane(editor, selectBookIndex).changeBook
+        if (workspace?.viewer) {
+            changeBookForIndexSelector = () => {}
+        } else {
+            registerActions()
+            changeBookForIndexSelector = initSettingsPane(editor, selectBookIndex).changeBook
+        }
+        if (workspace) {
+            startupFinished = true
+            workspace.ready(loadBp)
+            return
+        }
 
         getBlueprintOrBookFromSource(bpSource)
             .catch(error => createBPImportError(error))
@@ -426,6 +452,7 @@ editor
             .catch(error => createErrorMessage('Could not finish starting up.', error))
     })
     .catch(error => {
+        workspace?.fail(error)
         createErrorMessage('Something went wrong.', error, Infinity)
         loadingScreen.el.classList.add('error')
         throw new Error('UNRECOVERABLE_ERROR')
@@ -440,6 +467,7 @@ editor
     is not a share link.
 */
 window.addEventListener('hashchange', () => {
+    if (workspace) return
     if (!startupFinished) return
     const { source, index } = readSourceParams(window.location.hash.replace(/^#/, ''))
     if (!source) return
@@ -448,6 +476,7 @@ window.addEventListener('hashchange', () => {
 })
 
 window.addEventListener('visibilitychange', () => {
+    if (!startupFinished || workspace?.viewer) return
     localStorage.setItem('quickbarItemNames', JSON.stringify(editor.quickbarItems))
 })
 
@@ -480,7 +509,7 @@ async function loadBp(bpOrBook: Blueprint | Book): Promise<void> {
     loadingScreen.hide()
 
     const bpIsEmpty = bpOrBook instanceof Blueprint && bpOrBook.isEmpty()
-    if (!bpIsEmpty) {
+    if (!workspace && !bpIsEmpty) {
         createToast({ text: 'Blueprint string loaded successfully', type: 'success' })
     }
 
@@ -1222,7 +1251,18 @@ function registerActions(): void {
         modifiers: { shift: true },
         callbacks: {
             onPress: () => {
-                loadBp(new Blueprint()).catch(error => createBPImportError(error))
+                const cleared = workspace
+                    ? workspace.replace(
+                          JSON.stringify({
+                              blueprint: {
+                                  item: 'blueprint',
+                                  icons: [],
+                                  version: new Blueprint().serialize().version,
+                              },
+                          })
+                      )
+                    : loadBp(new Blueprint())
+                cleared.catch(error => createBPImportError(error))
                 return true
             },
         },

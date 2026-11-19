@@ -4,6 +4,7 @@ import { Blueprint } from '../core/Blueprint'
 import { UIContainer } from '../UI/UIContainer'
 import { BlueprintContainer } from '../containers/BlueprintContainer'
 import { ActionRegistry } from '../actions'
+import FD from '../core/factorioData'
 
 const debug = false
 
@@ -135,11 +136,38 @@ function getBT(path: string): Promise<Texture> {
     })
 }
 
+// A workspace must keep "loading" visible until the textures used by this
+// blueprint have actually replaced their transparent placeholder frames.
+let watchedTextures: Map<string, Promise<Texture>> | undefined
+
+export async function waitForBlueprintTextures(render: () => Promise<void>): Promise<string[]> {
+    const watched = new Map<string, Promise<Texture>>()
+    watchedTextures = watched
+    try {
+        await render()
+    } finally {
+        watchedTextures = undefined
+    }
+    const files = [...watched.keys()]
+    const results = await Promise.allSettled(watched.values())
+    if (!document.hidden) {
+        await new Promise<void>(resolve =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        )
+    }
+    return files.filter((_, index) => results[index].status === 'rejected')
+}
+
 function getTexture(path: string, x = 0, y = 0, w = 0, h = 0): Texture {
-    const key = `/data/${path.replace('.png', '.basis')}`
+    const file = FD.assetFormat === 'png' ? path : path.replace(/\.png$/, '.basis')
+    const key = new URL('data/' + file, document.baseURI).href
     const KK = `${key}-${x}-${y}-${w}-${h}`
     let t = textureCache.get(KK)
-    if (t) return t
+    if (t) {
+        const existing = started.get(key)
+        if (existing) watchedTextures?.set(key, existing)
+        return t
+    }
     t = new Texture({ source: Texture.EMPTY.source, dynamic: true })
     t.noFrame = false
     textureCache.set(KK, t)
@@ -148,6 +176,7 @@ function getTexture(path: string, x = 0, y = 0, w = 0, h = 0): Texture {
         prom = getBT(key)
         started.set(key, prom)
     }
+    watchedTextures?.set(key, prom)
     prom.then(
         bt => {
             t.source = bt.source

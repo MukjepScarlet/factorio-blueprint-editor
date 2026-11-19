@@ -12,6 +12,7 @@
         "preview:website": "npm --workspace=@fbe/website run preview",
         "start:exporter": "cd ./packages/exporter && cargo run --release",
         "build:website": "npm --workspace=@fbe/website run build",
+        "build:local": "npm --workspace=@fbe/website run build -- --mode factorio-2.1.24",
         "test:unit": "npm --workspace=@fbe/editor run test:unit",
         "lint": "vp lint .",
         "lint:fix": "vp lint . --fix",
@@ -24,7 +25,7 @@
         "@playwright/test": "^1.62.0",
         "@types/node": "^26.1.2",
         "serve": "^14.2.6",
-        "typed-factorio": "^3.36.0",
+        "typed-factorio": "4.8.0",
         "typescript": "^7.0.2",
         "vite-plus": "1.4.0"
     },

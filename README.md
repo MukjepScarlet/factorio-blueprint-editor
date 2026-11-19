@@ -1,5 +1,19 @@
 # factorio-blueprint-editor
 
+## Factorio 2.1.24 本地版
+
+此分叉为蓝图库提供同源只读预览和完整编辑器，游戏原型和 PNG 取自本机的 Factorio 2.1.24 及其官方扩展。使用仓库指定的 Node 版本和 npm 12，在仓库根目录构建。
+
+```powershell
+npm ci
+node tools/prepare-local-data.mjs --factorio-dir 'D:\LenovoSoftstore\Install\Steam\steamapps\common\Factorio'
+npm run build:local
+```
+
+将 `packages/website/dist` 挂载在网站的 `/fbe/`。详情页使用 `/fbe/?embed=viewer`，在线编辑使用 `/fbe/?embed=editor`。宿主页通过同源消息加载当前子蓝图和接收修改，可以保留原蓝图簿中的层级、插槽和规划器。
+
+## 上游项目
+
 ![Factorio Blueprint Editor logo](./.github/logo.svg)
 
 [![Website](https://img.shields.io/website-up-down-brightgreen-red/https/fbe.factorygamefan.com.svg?style=flat-square)](https://fbe.factorygamefan.com)

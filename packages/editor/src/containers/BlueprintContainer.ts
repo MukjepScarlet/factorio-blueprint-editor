@@ -713,6 +713,24 @@ export class BlueprintContainer extends Container {
         return [x * t.a + t.tx, y * t.d + t.ty]
     }
 
+    public panBy(dx: number, dy: number): void {
+        this.viewport.translateBy(dx, dy)
+    }
+
+    public zoomAt(factor: number, x: number, y: number): void {
+        const [worldX, worldY] = this.toWorld(x, y)
+        this.viewport.setScaleCenter(worldX, worldY)
+        this.viewport.zoomBy(factor - 1)
+    }
+
+    public showWorkspaceLayers(entities: boolean, tiles: boolean): void {
+        this.tileSprites.visible = tiles
+        this.entitySprites.visible = entities
+        this.wiresContainer.visible = entities
+        this.underlayContainer.visible = entities
+        this.overlayContainer.visible = entities
+    }
+
     public get mode(): EditorMode {
         return this._mode
     }
@@ -1628,15 +1646,15 @@ export class BlueprintContainer extends Container {
         this.overlayContainer.alpha = alpha
     }
 
-    public centerViewport(): void {
+    public centerViewport(margin = 0): void {
         const bounds = this.bp.isEmpty()
             ? new Rectangle(-16 * 32, -16 * 32, 32 * 32, 32 * 32)
             : this.getBlueprintBounds()
 
         this.viewport.centerViewPort(
             {
-                x: bounds.width,
-                y: bounds.height,
+                x: bounds.width / (1 - 2 * margin),
+                y: bounds.height / (1 - 2 * margin),
             },
             {
                 x: (this.size.x - bounds.width) / 2 - bounds.x,

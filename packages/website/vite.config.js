@@ -1,5 +1,7 @@
 import { defineConfig, lazyPlugins } from 'vite-plus'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
+import { readFile } from 'node:fs/promises'
+import { URL } from 'node:url'
 
 const fullReloadAlways = {
     name: 'full-reload',
@@ -46,6 +48,22 @@ const beaconTag = token => ({
 })
 
 export default defineConfig(async ({ command, mode }) => {
+    const embeddedBuild = mode === 'factorio-2.1.24'
+    const localGame = embeddedBuild || (command === 'build' && mode === 'production')
+    const gameData = localGame ? 'local-2.1.24' : 'output'
+    if (localGame) {
+        const file = new URL('../exporter/data/local-2.1.24/data.json', import.meta.url)
+        const data = JSON.parse(
+            await readFile(file, 'utf8').catch(() => {
+                throw new Error(
+                    'Prepare Factorio 2.1.24 with tools/prepare-local-data.mjs before building the local editor.'
+                )
+            })
+        )
+        if (data.fbeGameVersion !== '2.1.24' || data.fbeAssetFormat !== 'png') {
+            throw new Error('Expected Factorio 2.1.24 game data and local PNG textures.')
+        }
+    }
     const visualizerPlugin = process.env.VISUALIZE
         ? (await import('rollup-plugin-visualizer')).visualizer({
               open: true,
@@ -86,6 +104,7 @@ export default defineConfig(async ({ command, mode }) => {
         }
     }
     return {
+        base: embeddedBuild ? '/fbe/' : '/',
         // Public source maps are intentional debugging support for this open-source
         // editor. They include the dev-only test API's source, although tree-shaking
         // removes that API from executable JavaScript (#328).
@@ -144,7 +163,7 @@ export default defineConfig(async ({ command, mode }) => {
                 ? viteStaticCopy({
                       targets: [
                           {
-                              src: '../exporter/data/output/**/*',
+                              src: `../exporter/data/${gameData}/**/*`,
                               dest: 'data',
                               // v4 preserves the full source path (exporter/data/output/...);
                               // strip those 3 segments so files land at dist/data/<name>.

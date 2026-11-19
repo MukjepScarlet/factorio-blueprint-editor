@@ -363,7 +363,7 @@
         },
         "blueprint": {
             "type": "object",
-            "required": ["version", "item", "icons"],
+            "required": ["version", "item"],
             "additionalProperties": false,
             "properties": {
                 "version": { "type": "integer" },

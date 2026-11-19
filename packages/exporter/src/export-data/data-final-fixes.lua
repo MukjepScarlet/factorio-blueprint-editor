@@ -185,6 +185,25 @@ do
     output.signals = signals
 end
 
+-- Space Age signal icons also appear on blueprint covers and combinators.
+-- Only their icon definitions are needed, not an entire planet's map settings.
+do
+    local signalIcons = {}
+    for _, kind in ipairs({'planet', 'space-location', 'asteroid-chunk', 'quality'}) do
+        for name, proto in pairs(data.raw[kind] or {}) do
+            if proto.icon or proto.icons then
+                signalIcons[name] = {
+                    signalType = kind == 'planet' and 'space-location' or kind,
+                    icon = proto.icon,
+                    icon_size = proto.icon_size,
+                    icons = proto.icons
+                }
+            end
+        end
+    end
+    output.signalIcons = signalIcons
+end
+
 -- RECIPES
 do
     local recipes = {}
@@ -323,6 +342,21 @@ do
     end
 
     output.entities = entities
+    -- Circuit signals can reference characters, enemies, resources and other
+    -- entities that cannot be placed from the blueprint editor's inventory.
+    local signalIcons = {}
+    for kind in pairs(defines.prototypes.entity) do
+        for name, proto in pairs(data.raw[kind] or {}) do
+            if not entities[name] and (proto.icon or proto.icons) then
+                signalIcons[name] = {
+                    icon = proto.icon,
+                    icon_size = proto.icon_size,
+                    icons = proto.icons
+                }
+            end
+        end
+    end
+    output.entitySignalIcons = signalIcons
 end
 
 -- TILES

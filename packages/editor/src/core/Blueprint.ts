@@ -235,6 +235,8 @@ class Blueprint extends EventEmitter<BlueprintEvents> {
      */
     public readonly skippedWires: number = 0
 
+    public readonly importOffset: IPoint = { x: 0, y: 0 }
+
     public constructor(data?: Partial<IBlueprint>) {
         super()
 
@@ -254,6 +256,7 @@ class Blueprint extends EventEmitter<BlueprintEvents> {
             }
 
             const offset = getOffset(data)
+            this.importOffset = offset
 
             if (data.tiles) {
                 this.tiles = new OurMap(
@@ -1357,10 +1360,10 @@ class Blueprint extends EventEmitter<BlueprintEvents> {
         }
     }
 
-    public serialize(): IBlueprint {
+    public serialize(keepSourceCoordinates = false): IBlueprint {
         const entityInfo = this.entities.valuesArray().map(e => e.serialize())
         const wires = this.wireConnections.serializeBpWires()
-        const center = this.computeExportCenter()
+        const center = keepSourceCoordinates ? { ...this.importOffset } : this.computeExportCenter()
 
         /*
             "Grid position"'s whole effect - see gridPositionOffsetStore's doc

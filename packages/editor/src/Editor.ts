@@ -32,6 +32,7 @@ import type { DrawnMaterialSlot } from './UI/BillOfMaterialsDialog'
  * parameter would.
  */
 export interface EditorInitOptions {
+    readOnly?: boolean
     quickActions?: QuickActions
     logger?: Logger
 }
@@ -111,7 +112,7 @@ export class Editor {
         const app = new Application()
 
         await Promise.all([
-            fetch('/data/data.json')
+            fetch('./data/data.json')
                 .then(res => res.text())
                 .then(modules => loadData(modules)),
             app.init({
@@ -136,7 +137,8 @@ export class Editor {
             false
         )
 
-        this.initActions()
+        if (options.readOnly) G.actions = new ActionRegistry({})
+        else this.initActions()
 
         G.bp = new Blueprint()
         G.BPC = new BlueprintContainer(G.bp)
@@ -145,6 +147,33 @@ export class Editor {
         G.UI = new UIContainer()
         G.app.stage.addChild(G.UI)
         G.UI.showDebuggingLayer = G.debug
+    }
+
+    public setWorkspaceReadOnly(readOnly: boolean): void {
+        G.UI.visible = !readOnly
+        G.UI.eventMode = readOnly ? 'none' : 'auto'
+    }
+
+    public get workspaceViewport(): { x: number; y: number; scale: number } {
+        const offset = G.bp.importOffset
+        const [x, y] = G.BPC.toScreen(offset.x * 32, offset.y * 32)
+        return { x, y, scale: this.viewportScale * 32 }
+    }
+
+    public panBy(dx: number, dy: number): void {
+        G.BPC.panBy(dx, dy)
+    }
+
+    public zoomAt(factor: number, x: number, y: number): void {
+        G.BPC.zoomAt(factor, x, y)
+    }
+
+    public fitWorkspace(): void {
+        G.BPC.centerViewport(0.05)
+    }
+
+    public showWorkspaceLayers(entities: boolean, tiles: boolean): void {
+        G.BPC.showWorkspaceLayers(entities, tiles)
     }
 
     public get moveSpeed(): number {

@@ -20,6 +20,7 @@ import { Dialog } from './UI/controls/Dialog'
 import { getSpriteData, SPRITE_GENERATION_FAILED } from './core/spriteDataBuilder'
 
 export * from './core/bpString'
+export { waitForBlueprintTextures } from './common/globals'
 // OverlayContainer is exported for tests/overlay-container.spec.ts, which tallies
 // what createEntityInfo draws per entity. EntitySprite, getSpriteData and
 // SPRITE_GENERATION_FAILED are exported for tests/sprite-data.spec.ts, which

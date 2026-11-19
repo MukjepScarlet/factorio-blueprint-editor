@@ -374,81 +374,89 @@ function stripUnknownPrototypes(data: StringData): StrippedNames {
     }
 }
 
-function decode(str: string): Promise<Blueprint | Book> {
-    return (async () => {
-        try {
-            const decodedStr = base64ToBytes(str.slice(1))
-            const inflated = new Blob([decodedStr])
-                .stream()
-                .pipeThrough(new DecompressionStream('deflate'))
-            const parsedData = JSON.parse(await new Response(inflated).text())
-            // Factorio ignores a leftover book-slot index at the root (#383).
-            if (parsedData !== null && typeof parsedData === 'object') delete parsedData.index
-            // Before validation, since the schema checks names against FD.
-            migrateNames(parsedData)
-            return parsedData
-        } catch (e) {
-            throw new CorruptedBlueprintStringError(e)
-        }
-    })().then(data => {
-        if (G.debug) console.log(data)
-        loadWarnings = []
-        if (!validate(data)) {
-            const errors = validate.errors
-            // Log validation warnings but try to load the blueprint anyway
-            console.warn('Blueprint validation warnings (loading anyway):', JSON.stringify(errors))
-            loadWarnings.push('Blueprint had validation warnings (loaded anyway)')
-        }
-        // Always strip unknown names - they crash during rendering if they reach
-        // Blueprint.ts (e.g., mod entities like ee-infinity-loader, or a tile from
-        // a Factorio version newer than the exporter ran against)
-        const stripped = stripUnknownPrototypes(data as StringData)
-        if (stripped.entities.length > 0) {
-            loadWarnings.push(
-                `Skipped ${stripped.entities.length} unknown entit${stripped.entities.length === 1 ? 'y' : 'ies'}: ${stripped.entities.join(', ')}`
-            )
-        }
-        if (stripped.tiles.length > 0) {
-            loadWarnings.push(
-                `Skipped ${stripped.tiles.length} unknown tile${stripped.tiles.length === 1 ? '' : 's'}: ${stripped.tiles.join(', ')}`
-            )
-        }
-        if (stripped.badEntityNumbers > 0) {
-            const n = stripped.badEntityNumbers
-            loadWarnings.push(
-                `Skipped ${n} entit${n === 1 ? 'y' : 'ies'} with an unusable or repeated entity number`
-            )
-        }
-        if (stripped.danglingWires > 0) {
-            loadWarnings.push(
-                `Skipped ${stripped.danglingWires} wire${stripped.danglingWires === 1 ? '' : 's'} to ${stripped.danglingWires === 1 ? 'a missing entity' : 'missing entities'}`
-            )
-        }
+export async function unpackBlueprintString(str: string): Promise<StringData> {
+    try {
+        const bytes = base64ToBytes(str.slice(1))
+        const inflated = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
+        return JSON.parse(await new Response(inflated).text())
+    } catch (error) {
+        throw new CorruptedBlueprintStringError(error)
+    }
+}
 
-        const bpData = data as StringData
-        if (bpData.blueprint_book === undefined) {
-            return new Blueprint(bpData.blueprint)
-        } else {
-            const hasBlueprint = (entries: IBlueprintBookEntry[] = []): boolean => {
-                for (const entry of entries) {
-                    if (entry.blueprint) return true
-                    if (entry.blueprint_book && hasBlueprint(entry.blueprint_book.blueprints))
-                        return true
-                }
-                return false
+function decode(str: string): Promise<Blueprint | Book> {
+    return unpackBlueprintString(str).then(decodeBlueprintObject)
+}
+
+// Decoding migrates names and removes unsupported entries. The host owns the
+// original JSON and must still be able to return it byte-for-field unchanged.
+export function decodeBlueprintObject(input: StringData): Blueprint | Book {
+    const data = structuredClone(input)
+    if (data !== null && typeof data === 'object') Reflect.deleteProperty(data, 'index')
+    migrateNames(data)
+    if (G.debug) console.log(data)
+    loadWarnings = []
+    if (!validate(data)) {
+        const errors = validate.errors
+        // Log validation warnings but try to load the blueprint anyway
+        console.warn('Blueprint validation warnings (loading anyway):', JSON.stringify(errors))
+        loadWarnings.push('Blueprint had validation warnings (loaded anyway)')
+    }
+    // Always strip unknown names - they crash during rendering if they reach
+    // Blueprint.ts (e.g., mod entities like ee-infinity-loader, or a tile from
+    // a Factorio version newer than the exporter ran against)
+    const stripped = stripUnknownPrototypes(data as StringData)
+    if (stripped.entities.length > 0) {
+        loadWarnings.push(
+            `Skipped ${stripped.entities.length} unknown entit${stripped.entities.length === 1 ? 'y' : 'ies'}: ${stripped.entities.join(', ')}`
+        )
+    }
+    if (stripped.tiles.length > 0) {
+        loadWarnings.push(
+            `Skipped ${stripped.tiles.length} unknown tile${stripped.tiles.length === 1 ? '' : 's'}: ${stripped.tiles.join(', ')}`
+        )
+    }
+    if (stripped.badEntityNumbers > 0) {
+        const n = stripped.badEntityNumbers
+        loadWarnings.push(
+            `Skipped ${n} entit${n === 1 ? 'y' : 'ies'} with an unusable or repeated entity number`
+        )
+    }
+    if (stripped.danglingWires > 0) {
+        loadWarnings.push(
+            `Skipped ${stripped.danglingWires} wire${stripped.danglingWires === 1 ? '' : 's'} to ${stripped.danglingWires === 1 ? 'a missing entity' : 'missing entities'}`
+        )
+    }
+
+    const bpData = data as StringData
+    if (bpData.blueprint_book === undefined) {
+        return new Blueprint(bpData.blueprint)
+    } else {
+        const hasBlueprint = (entries: IBlueprintBookEntry[] = []): boolean => {
+            for (const entry of entries) {
+                if (entry.blueprint) return true
+                if (entry.blueprint_book && hasBlueprint(entry.blueprint_book.blueprints))
+                    return true
             }
-            if (hasBlueprint(bpData.blueprint_book.blueprints)) {
-                return new Book(bpData.blueprint_book)
-            } else {
-                throw new BookWithNoBlueprintsError()
-            }
+            return false
         }
-    })
+        if (hasBlueprint(bpData.blueprint_book.blueprints)) {
+            return new Book(bpData.blueprint_book)
+        } else {
+            throw new BookWithNoBlueprintsError()
+        }
+    }
 }
 
 async function encode(bpOrBook: Blueprint | Book): Promise<string> {
-    const keyName = bpOrBook instanceof Blueprint ? 'blueprint' : 'blueprint_book'
-    const data = { [keyName]: bpOrBook.serialize() }
+    const data =
+        bpOrBook instanceof Blueprint
+            ? { blueprint: bpOrBook.serialize() }
+            : { blueprint_book: bpOrBook.serialize() }
+    return packBlueprintJson(data)
+}
+
+export async function packBlueprintJson(data: StringData): Promise<string> {
     const deflated = new Blob([JSON.stringify(data)])
         .stream()
         .pipeThrough(new CompressionStream('deflate'))
@@ -514,7 +522,7 @@ function getBlueprintOrBookFromSource(source: string | undefined): Promise<Bluep
                 target.hostname = target.hostname.replace(/\.+$/, '')
                 const github = target.hostname === 'api.github.com'
                 return fetch(
-                    github ? target.href : `/corsproxy?url=${encodeURIComponent(url)}`
+                    github ? target.href : `./corsproxy?url=${encodeURIComponent(url)}`
                 ).then(response => {
                     if (response.ok) return response
                     if (

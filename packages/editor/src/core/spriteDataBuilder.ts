@@ -55,6 +55,7 @@ import {
 } from '../types'
 import FD, {
     ColorWithAlpha,
+    type IconSource,
     getHeatBuffer,
     getEnergySource,
     getCircuitConnector,
@@ -62,6 +63,7 @@ import FD, {
     getFluidBoxes,
     isCraftingMachine,
     pipeConnectionIndex,
+    recipeIconSource,
 } from './factorioData'
 import { PositionGrid } from './PositionGrid'
 import { Entity } from './Entity'
@@ -80,7 +82,7 @@ import {
     EntityWithOwnerPrototype,
     TransportBeltAnimationSetWithCorners,
     Sprite as SpriteData,
-    HeatConnection,
+    HeatConnectionDefinition,
     PipeConnectionDefinition,
     FluidBox,
     Sprite4Way,
@@ -521,7 +523,7 @@ function getHeatConnections(position: IPoint, positionGrid: PositionGrid): boole
             return false
         }
 
-        const checkConnections = (connections: readonly HeatConnection[]): boolean => {
+        const checkConnections = (connections: readonly HeatConnectionDefinition[]): boolean => {
             return (
                 connections
                     .map(conn => util.rotatePointBasedOnDir(conn.position, entity.direction))
@@ -1939,8 +1941,25 @@ function draw_constant_combinator(
         return dirLayers(need(e, 'sprites'), util.getDirName(data.dir))
     }
 }
-function draw_container(e: ContainerPrototype): (data: IDrawData) => readonly SpriteData[] {
-    return () => need(e, 'picture', 'layers')
+function draw_container(
+    e: Pick<ContainerPrototype, 'picture'>
+): (data: IDrawData) => readonly SpriteData[] {
+    return ({ dir }) => {
+        const picture = need(e, 'picture')
+        if ('north' in picture) return dirLayers(picture, util.getDirName(dir))
+        if ('sheets' in picture || 'sheet' in picture) {
+            const sheets = picture.sheets ?? (picture.sheet ? [picture.sheet] : [])
+            return sheets.map(sheet =>
+                duplicateAndSetPropertyUsing(
+                    sheet,
+                    'x',
+                    'width',
+                    Math.floor(dir / 4) % (sheet.frames ?? 4)
+                )
+            )
+        }
+        return layersOf(picture as SpriteData)
+    }
 }
 function draw_simple_entity(e: any): (data: IDrawData) => readonly SpriteData[] {
     return (data: IDrawData) => {
@@ -2046,34 +2065,58 @@ function draw_decider_combinator(
         return out
     }
 }
+function panelSignalIcon({ name, type = 'item' }: ISignal): IconSource | undefined {
+    if (!name) return undefined
+    switch (type) {
+        case 'item':
+            return FD.items[name]
+        case 'fluid':
+            return FD.fluids[name]
+        case 'virtual':
+            return FD.signals[name]
+        case 'recipe': {
+            const recipe = FD.recipes[name]
+            return recipe && recipeIconSource(recipe)
+        }
+        case 'entity':
+            return FD.entities[name] ?? FD.entitySignalIcons[name]
+        case 'space-location':
+        case 'asteroid-chunk':
+        case 'quality': {
+            const icon = FD.signalIcons[name]
+            return icon?.signalType && icon.signalType !== type ? undefined : icon
+        }
+        default:
+            return undefined
+    }
+}
+
 function draw_display_panel(e: DisplayPanelPrototype): (data: IDrawData) => readonly SpriteData[] {
     return (data: IDrawData) => {
         const out = [...dirLayers(need(e, 'sprites'), util.getDirName(data.dir))]
-        if (data.displayPanelIcon && data.displayPanelIcon.name) {
-            // TODO: move this out
-            const map = () => {
-                switch (need(data, 'displayPanelIcon').type) {
-                    case undefined:
-                    case 'item':
-                        return FD.items
-                    case 'fluid':
-                        return FD.fluids
-                    case 'virtual':
-                        return FD.signals
-                    case 'recipe':
-                        return FD.recipes
-                    case 'entity':
-                        return FD.entities
-                    default:
-                        throw new Error('Missing signal type mapping!')
-                }
-            }
-            const s = map()[data.displayPanelIcon.name]
+        const source = data.displayPanelIcon && panelSignalIcon(data.displayPanelIcon)
+        if (!source) return out
+        const panelScale = e.icon_draw_specification?.scale ?? 1
+        const panelShift = util.vectorToTuple(e.icon_draw_specification?.shift ?? [0, 0])
+        const icons =
+            Array.isArray(source.icons) && source.icons.length
+                ? source.icons
+                : source.icon
+                  ? [{ icon: source.icon, icon_size: source.icon_size }]
+                  : []
+        for (const layer of icons) {
+            if (!layer.icon) continue
+            const size = layer.icon_size || 64
+            const [dx, dy] = util.vectorToTuple(layer.shift ?? [0, 0])
             out.push({
-                filename: s.icon,
-                size: s.icon_size || 64,
-                scale: 0.5 * (e.icon_draw_specification?.scale || 1),
-                shift: e.icon_draw_specification?.shift,
+                filename: layer.icon,
+                size,
+                scale: (layer.scale ?? 32 / size) * panelScale,
+                tint: layer.tint,
+                shift: [
+                    panelShift[0] + (dx * panelScale) / 32,
+                    panelShift[1] + (dy * panelScale) / 32,
+                ],
             })
         }
         return out
@@ -2111,13 +2154,14 @@ function draw_electric_turret(
         ]
     }
 }
+function railPictures(e: RailPrototype, dir: number) {
+    const pictures = need(e, 'pictures')
+    const facing = pictures[util.getDirName8Way(dir)]
+    return Object.keys(facing).length ? facing : pictures[util.getDirName8Way(dir % 8)]
+}
 function draw_elevated_rail(e: RailPrototype): (data: IDrawData) => readonly SpriteData[] {
     return (data: IDrawData) => {
-        const dir = data.dir
-        let ps = e.pictures[util.getDirName8Way(dir)]
-        if (Object.entries(ps).length === 0) {
-            ps = e.pictures[util.getDirName8Way(dir % 8)]
-        }
+        const ps = railPictures(e, data.dir)
         return [ps.stone_path_background, ps.stone_path, ps.backplates, ps.metals]
             .filter(p => p !== undefined)
             .map(p => sheetOf(p))
@@ -2325,7 +2369,7 @@ function draw_infinity_cargo_wagon(
 function draw_infinity_container(
     e: InfinityContainerPrototype
 ): (data: IDrawData) => readonly SpriteData[] {
-    return () => need(e, 'picture', 'layers')
+    return draw_container(e)
 }
 function draw_inserter(e: InserterPrototype): (data: IDrawData) => readonly SpriteData[] {
     return (data: IDrawData) => {
@@ -2486,11 +2530,7 @@ const RAIL_LAYER_KEYS = [
 
 function draw_rail(e: RailPrototype): (data: IDrawData) => readonly SpriteData[] {
     return (data: IDrawData) => {
-        const dir = data.dir
-        let ps = e.pictures[util.getDirName8Way(dir)]
-        if (Object.entries(ps).length === 0) {
-            ps = e.pictures[util.getDirName8Way(dir % 8)]
-        }
+        const ps = railPictures(e, data.dir)
         return RAIL_LAYER_KEYS.map(k => sheetOf(need(ps, k)))
     }
 }
@@ -2498,10 +2538,7 @@ function draw_straight_rail(e: RailPrototype): (data: IDrawData) => readonly Spr
     return (data: IDrawData) => {
         const dir = data.dir
         function getBaseSprites(): readonly SpriteData[] {
-            let ps = e.pictures[util.getDirName8Way(dir)]
-            if (Object.entries(ps).length === 0) {
-                ps = e.pictures[util.getDirName8Way(dir % 8)]
-            }
+            const ps = railPictures(e, dir)
             return RAIL_LAYER_KEYS.map(k => sheetOf(need(ps, k)))
         }
 

@@ -29,10 +29,11 @@ async fn isolated_profile_enables_only_installed_official_mods() {
             "base",
             "quality",
             "elevated-rails",
+            "recycler",
             "space-age",
             "foreign-mod",
         ],
-        "2.0.77",
+        "2.1.24",
     );
     let work = prepare_export(&data).await.unwrap();
     let second = prepare_export(&data).await.unwrap();
@@ -54,19 +55,21 @@ async fn isolated_profile_enables_only_installed_official_mods() {
                 { "name": "base", "enabled": true },
                 { "name": "quality", "enabled": true },
                 { "name": "elevated-rails", "enabled": true },
+                { "name": "recycler", "enabled": true },
                 { "name": "space-age", "enabled": true },
                 { "name": "export-data", "enabled": true }
             ]
         })
     );
     let info = read_json(&work.mods.join("export-data/info.json"));
-    assert_eq!(info["factorio_version"], "2.0");
+    assert_eq!(info["factorio_version"], "2.1");
     assert_eq!(
         info["dependencies"],
         serde_json::json!([
             "base >= 2.0.0",
             "? quality",
             "? elevated-rails",
+            "? recycler",
             "? space-age"
         ])
     );

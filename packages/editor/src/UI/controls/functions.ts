@@ -240,7 +240,9 @@ function CreateIcon(
             entities - which the bill of materials lists under the entity's own
             name (#342).
         */
-        FD.entities[itemName]
+        FD.entities[itemName] ||
+        FD.signalIcons[itemName] ||
+        FD.entitySignalIcons[itemName]
 
     if (item === undefined) {
         // A bare throw, not a missing-icon fallback. Callers under a try/catch

@@ -264,7 +264,7 @@ const canCollide = (
     const bIsElevated = ELEVATED_RAIL_TYPES.has(b.type)
     if (aIsElevated === bIsElevated) return true
     const ground = aIsElevated ? b : a
-    return COLLIDES_WITH_ELEVATED_RAILS.has(ground.name)
+    return (FD.elevatedRailColliders ?? COLLIDES_WITH_ELEVATED_RAILS).has(ground.name)
 }
 
 export class PositionGrid {

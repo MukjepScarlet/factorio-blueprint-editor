@@ -1,0 +1,26 @@
+.workspace #corner-panel,
+.workspace #buttons,
+.workspace #star-prompt,
+.workspace-readonly #info-panel,
+.workspace-readonly .dg,
+.workspace-readonly .lil-gui,
+.workspace-readonly .tp-dfwv {
+    display: none !important;
+}
+.workspace-input {
+    display: none;
+}
+.workspace-readonly .workspace-input {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    touch-action: none;
+    cursor: grab;
+}
+.workspace-input:active {
+    cursor: grabbing;
+}
+.workspace-readonly #editor {
+    pointer-events: none;
+}

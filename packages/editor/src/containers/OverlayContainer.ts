@@ -214,7 +214,7 @@ export class OverlayContainer extends Container {
                         (entity.assemblerHasFluidInputs && conn.production_type === 'input') ||
                         (entity.assemblerHasFluidOutputs && conn.production_type === 'output')
                 )
-                .filter(fb => !fb.hide_connection_info)
+                .filter(fb => !('hide_connection_info' in fb && fb.hide_connection_info))
 
             for (const [i, fb] of fbs.entries()) {
                 let filter = fb.filter
@@ -234,6 +234,7 @@ export class OverlayContainer extends Container {
                 }
 
                 for (const connection of fb.pipe_connections) {
+                    if (connection.hide_connection_info) continue
                     if (
                         !(
                             connection.connection_type === undefined ||

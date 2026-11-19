@@ -14,6 +14,7 @@
 // to itself, which presents as the sprite server failing rather than as a port
 // clash. Here it is a named error before either server starts.
 import { spawn, spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { connect } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -306,7 +307,9 @@ async function main() {
         'sprites',
         'serve/build/main.js',
         [
-            join(repoRoot, 'packages/exporter/data/output'),
+            existsSync(join(repoRoot, 'packages/exporter/data/local-2.1.24/data.json'))
+                ? join(repoRoot, 'packages/exporter/data/local-2.1.24')
+                : join(repoRoot, 'packages/exporter/data/output'),
             '-l',
             String(SPRITE_PORT),
             '--cors',

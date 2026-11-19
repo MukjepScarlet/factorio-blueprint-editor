@@ -433,10 +433,12 @@ export interface IEntity {
         /** 0 = pulse, 1 = hold, only present if entity is of type transport-belt and circuit_read_hand_contents is true */
         circuit_contents_read_mode?: defines.control_behavior.transport_belt.content_read_mode
 
-        /** only present if entity is cargo landing pad, buffer-chest or requester-chest */
+        /** 2.0 used 0, 1 or 2 on requester chests and landing pads; 2.1 uses this on fluid boxes. */
         circuit_mode_of_operation?:
-            | defines.control_behavior.cargo_landing_pad.exclusive_mode
-            | defines.control_behavior.logistic_container.exclusive_mode
+            | 0
+            | 1
+            | 2
+            | defines.control_behavior.single_fluid_box.exclusive_mode
 
         // only present if entity is roboport
         /** pre 2.0 */

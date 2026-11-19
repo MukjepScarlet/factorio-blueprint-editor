@@ -139,12 +139,12 @@ export function recipeResults(recipe: RecipePrototype): readonly ProductPrototyp
  * Factorio 2.1 removed `category` and `additional_categories` for a
  * `categories` list (changelog 2.1.0), which the docs give a default of
  * `{"crafting"}` and forbid from being empty. 147 recipes in the 2.1.23 data
- * leave it out. typed-factorio still describes 2.0, so the 2.0 field is read
- * as the fallback, as test fixtures write it (#599).
+ * leave it out. Older datasets use a single category instead.
  */
-export function recipeCategories(recipe: RecipePrototype): readonly string[] {
-    const categories = (recipe as RecipePrototype & { categories?: unknown }).categories
-    if (Array.isArray(categories)) return categories as readonly string[]
+export function recipeCategories(
+    recipe: RecipePrototype & { category?: string }
+): readonly string[] {
+    if (Array.isArray(recipe.categories)) return recipe.categories
     return [recipe.category ?? 'crafting']
 }
 
@@ -1071,9 +1071,13 @@ export function getColor(
  * standing in for, and so the assertion below has something to point at.
  */
 export interface FactorioData {
+    assetFormat: 'png' | 'basis'
+    elevatedRailColliders: ReadonlySet<string> | undefined
     items: Record<string, ItemPrototype>
     fluids: Record<string, FluidPrototype>
     signals: Record<string, VirtualSignalPrototype>
+    signalIcons: Record<string, IconSource & { signalType?: string }>
+    entitySignalIcons: Record<string, IconSource>
     recipes: Record<string, RecipePrototype>
     entities: Record<string, EntityWithOwnerPrototype>
     tiles: Record<string, TilePrototype>
@@ -1111,9 +1115,13 @@ const FD = {} as FactorioData
  * guard exists to stop, one field further along.
  */
 const FD_KEYS: Record<keyof FactorioData, true> = {
+    assetFormat: true,
+    elevatedRailColliders: true,
     items: true,
     fluids: true,
     signals: true,
+    signalIcons: true,
+    entitySignalIcons: true,
     recipes: true,
     entities: true,
     tiles: true,
@@ -1213,6 +1221,10 @@ function withoutPrototype<T>(collection: Record<string, T>): Record<string, T> {
 
 export function loadData(str: string): void {
     const data = JSON.parse(str)
+    FD.assetFormat = data.fbeAssetFormat === 'png' ? 'png' : 'basis'
+    FD.elevatedRailColliders = data.elevatedRailColliders
+        ? new Set(Object.keys(data.elevatedRailColliders as Record<string, true>))
+        : undefined
     console.log(data)
     FD.items = withoutPrototype(data.items)
     placedBy = new Map()
@@ -1221,6 +1233,8 @@ export function loadData(str: string): void {
     }
     FD.fluids = withoutPrototype(data.fluids)
     FD.signals = withoutPrototype(data.signals)
+    FD.signalIcons = withoutPrototype(data.signalIcons ?? {})
+    FD.entitySignalIcons = withoutPrototype(data.entitySignalIcons ?? {})
     FD.recipes = withoutPrototype(data.recipes)
     FD.entities = withoutPrototype(data.entities)
     FD.tiles = withoutPrototype(data.tiles)

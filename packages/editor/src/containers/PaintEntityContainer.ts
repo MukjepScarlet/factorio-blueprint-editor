@@ -8,8 +8,12 @@ import { EntitySprite } from './EntitySprite'
 import { VisualizationArea } from './VisualizationArea'
 import { PaintContainer } from './PaintContainer'
 import { BlueprintContainer } from './BlueprintContainer'
+import { cursorQuality } from '../core/cursorQuality'
+import F from '../UI/controls/functions'
+import { entityBadgeSize } from '../core/qualityBadge'
 
 export class PaintEntityContainer extends PaintContainer {
+    private readonly onQualityChange = (): void => this.redraw()
     private visualizationArea: VisualizationArea
     private directionType: DirectionType
     private direction: number
@@ -31,6 +35,7 @@ export class PaintEntityContainer extends PaintContainer {
         this.bpc.underlayContainer.activateRelatedAreas(this.name)
 
         this.attachUpdateOn16()
+        cursorQuality.on('change', this.onQualityChange)
         this.moveAtCursor()
         this.redraw()
     }
@@ -52,6 +57,7 @@ export class PaintEntityContainer extends PaintContainer {
     }
 
     public destroy(): void {
+        cursorQuality.off('change', this.onQualityChange)
         this.visualizationArea.destroy()
         this.bpc.underlayContainer.deactivateActiveAreas()
         this.destroyUndergroundLine()
@@ -191,6 +197,15 @@ export class PaintEntityContainer extends PaintContainer {
             directionType: this.directionType,
         })
         this.addChild(...sprites)
+        const badge = F.CreateQualityBadge(
+            cursorQuality.blueprintValue,
+            {
+                x: -this.size.x * 16,
+                y: this.size.y * 16,
+            },
+            entityBadgeSize(this.size) * 32
+        )
+        if (badge) this.addChild(badge)
     }
 
     /**
@@ -268,6 +283,22 @@ export class PaintEntityContainer extends PaintContainer {
         return true
     }
 
+    public toggleRailLayer(): boolean {
+        const ground = this.name.replace(/^elevated-/, '')
+        if (
+            !['straight-rail', 'curved-rail-a', 'curved-rail-b', 'half-diagonal-rail'].includes(
+                ground
+            )
+        )
+            return false
+        const next = this.name === ground ? 'elevated-' + ground : ground
+        if (!FD.entities[next]) return false
+        this.name = next
+        this.moveAtCursor()
+        this.redraw()
+        return true
+    }
+
     public override moveAtCursor(): void {
         if (!this.visible) return
 
@@ -284,7 +315,7 @@ export class PaintEntityContainer extends PaintContainer {
 
         if (isRailSignal(this.name) && this.snapToNearbyRail()) {
             // snapToNearbyRail placed it; fall through to the shared tail below
-        } else if (railRelatedNames.includes(this.name) && firstRailPos) {
+        } else if (railRelatedNames.includes(this.name.replace(/^elevated-/, '')) && firstRailPos) {
             // grid offsets
             const oX =
                 -Math.abs(
@@ -323,7 +354,7 @@ export class PaintEntityContainer extends PaintContainer {
         this.checkBuildable()
     }
 
-    public override placeEntityContainer(): void {
+    public override placeEntityContainer(replaceCollisions = false): void {
         if (!this.visible) return
 
         const fd = FD.entities[this.name]
@@ -331,7 +362,15 @@ export class PaintEntityContainer extends PaintContainer {
         const direction =
             this.directionType === 'input' ? this.direction : (this.direction + 8) % 16
 
-        if (this.bpc.bp.fastReplaceEntity(this.name, direction, position)) return
+        if (
+            this.bpc.bp.fastReplaceEntity(
+                this.name,
+                direction,
+                position,
+                cursorQuality.blueprintValue
+            )
+        )
+            return
 
         const snEnt = this.bpc.bp.entityPositionGrid.checkSameEntityAndDifferentDirection(
             this.name,
@@ -343,12 +382,33 @@ export class PaintEntityContainer extends PaintContainer {
             return
         }
 
-        if (this.bpc.bp.entityPositionGrid.isAreaAvailable(this.name, position, direction)) {
+        const grid = this.bpc.bp.entityPositionGrid
+        if (replaceCollisions && !grid.isAreaAvailable(this.name, position, direction)) {
+            const blockers = grid.placementBlockers(this.name, position, direction)
+            if (
+                [...blockers].some(
+                    e =>
+                        e.name === this.name &&
+                        e.direction === direction &&
+                        e.position.x === position.x &&
+                        e.position.y === position.y &&
+                        (e.quality ?? 'normal') === (cursorQuality.blueprintValue ?? 'normal')
+                )
+            )
+                return
+            this.bpc.bp.history.transaction('Replace colliding buildings', () => {
+                this.bpc.bp.removeEntities([...blockers])
+                this.placeEntityContainer()
+            })
+            return
+        }
+        if (grid.isAreaAvailable(this.name, position, direction)) {
             this.bpc.bp.createEntity(
                 {
                     name: this.name,
                     position,
                     direction,
+                    quality: cursorQuality.blueprintValue,
                     type:
                         fd.type === 'underground-belt' || fd.type === 'loader'
                             ? this.directionType

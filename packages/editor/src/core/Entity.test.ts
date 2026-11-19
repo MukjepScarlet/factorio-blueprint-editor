@@ -43,6 +43,15 @@ beforeAll(() => {
                 'curved-rail-a': { name: 'curved-rail-a', minable: { result: 'rail' } },
                 'captive-biter-spawner': { name: 'captive-biter-spawner', minable: null },
                 'red-chest': { name: 'red-chest' },
+                'assembling-machine-3': {
+                    name: 'assembling-machine-3',
+                    type: 'assembling-machine',
+                    module_slots: 4,
+                    collision_box: [
+                        [-1.2, -1.2],
+                        [1.2, 1.2],
+                    ],
+                },
                 'bulk-inserter': {
                     type: 'inserter',
                     name: 'bulk-inserter',
@@ -66,7 +75,7 @@ beforeAll(() => {
             utilitySprites: {},
             utilityConstants: {},
             guiStyle: {},
-            defines: {},
+            defines: { inventory: { crafter_modules: 4 } },
         })
     )
 })
@@ -92,6 +101,47 @@ describe('Entity.getItemName', () => {
 
     it('answers undefined for a name that is not an entity, even one an item places', () => {
         expect(Entity.getItemName('car')).toBeUndefined()
+    })
+})
+
+it('keeps machine, recipe and individual module qualities independent through undo and export', () => {
+    const bp = new Blueprint({
+        entities: [
+            {
+                name: 'assembling-machine-3',
+                entity_number: 1,
+                position: { x: 1.5, y: 1.5 },
+                recipe: 'iron-gear-wheel',
+                quality: 'epic',
+                items: [
+                    {
+                        id: { name: 'speed-module', quality: 'rare' },
+                        items: { in_inventory: [{ inventory: 4, stack: 1 }] },
+                    },
+                ],
+            },
+        ],
+    })
+    const machine = bp.entities.get(1)
+    if (!machine) throw new Error('Expected an assembling machine')
+    machine.setQualifiedRecipe('iron-gear-wheel', 'uncommon')
+    machine.setModuleSlot(0, 'speed-module', 'legendary')
+    expect(machine.quality).toBe('epic')
+    expect(machine.recipeQuality).toBe('uncommon')
+    expect(machine.moduleQualities.slice(0, 2)).toEqual(['legendary', 'rare'])
+    machine.setModuleSlot(0, 'speed-module', 'normal')
+    expect(machine.rawEntity.items).toEqual(
+        expect.arrayContaining([expect.objectContaining({ id: { name: 'speed-module' } })])
+    )
+    bp.history.undo()
+    expect(machine.moduleQualities.slice(0, 2)).toEqual(['legendary', 'rare'])
+    machine.setQualifiedRecipe(undefined, undefined)
+    expect(machine.recipeQuality).toBeUndefined()
+    bp.history.undo()
+    expect(machine.serialize()).toMatchObject({
+        quality: 'epic',
+        recipe: 'iron-gear-wheel',
+        recipe_quality: 'uncommon',
     })
 })
 

@@ -133,6 +133,7 @@ export class UIContainer extends Container {
     }
 
     public set showDebuggingLayer(visible: boolean) {
+        if (visible && !this.debugContainer.parent) this.addChildAt(this.debugContainer, 0)
         this.debugContainer.visible = visible
     }
 
@@ -311,9 +312,16 @@ export class UIContainer extends Container {
         title: string | undefined,
         itemsFilter: string[] | undefined,
         selectedCallBack: (selectedItem: string) => void,
-        showRecipePanel = true
+        showRecipePanel = true,
+        showQuality = itemsFilter === undefined
     ): InventoryDialog {
-        const inv = new InventoryDialog(title, itemsFilter, selectedCallBack, showRecipePanel)
+        const inv = new InventoryDialog(
+            title,
+            itemsFilter,
+            selectedCallBack,
+            showRecipePanel,
+            showQuality
+        )
         this.dialogsContainer.addChild(inv)
         return inv
     }

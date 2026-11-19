@@ -93,6 +93,11 @@ function cursorBoxTexture(type: CursorBoxType, size: CornerSize | 'full'): Textu
 export class OverlayContainer extends Container {
     private readonly bpc: BlueprintContainer
     private readonly entityInfos = new Container()
+
+    /** A PNG may include Alt-mode recipe and quality badges, but never the cursor or selection. */
+    public get editingOverlays(): Container[] {
+        return this.children.filter(child => child !== this.entityInfos)
+    }
     /*
         A box round every underground belt and pipe to ground with no partner
         (#344), shown and hidden with the entity infos as part of alt mode. The

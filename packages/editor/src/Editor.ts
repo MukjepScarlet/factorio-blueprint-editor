@@ -18,6 +18,7 @@ import { BlueprintContainer, EditorMode, GridPattern } from './containers/Bluepr
 import { EntityContainer } from './containers/EntityContainer'
 import { PaintTileContainer } from './containers/PaintTileContainer'
 import { UIContainer } from './UI/UIContainer'
+import { InventoryDialog } from './UI/InventoryDialog'
 import { Dialog } from './UI/controls/Dialog'
 import { ActionRegistry, MouseButton } from './actions'
 import { IPoint } from './types'
@@ -292,6 +293,10 @@ export class Editor {
         return G.BPC.infoOverlayVisible
     }
 
+    public toggleWorkspaceInfo(): void {
+        G.BPC.overlayContainer.toggleEntityInfoVisibility()
+    }
+
     /**
      * The entity numbers of the underground belts and pipes to ground alt mode
      * marks as having no partner (#344), none while alt mode is off. See
@@ -461,6 +466,10 @@ export class Editor {
     }
 
     /** How many dialogs are open. See tests/chest-editor.spec.ts. */
+    public get inventoryOpen(): boolean {
+        return this.topDialog instanceof InventoryDialog
+    }
+
     public get openDialogCount(): number {
         return G.UI.openDialogCount
     }
@@ -741,6 +750,24 @@ export class Editor {
                 callbacks: {
                     onPress: () => G.BPC.openEditor(),
                 },
+            },
+            ghostBuild: {
+                trigger: { button: MouseButton.Left },
+                modifiers: { shift: true },
+                callbacks: { onPress: () => G.BPC.buildStart(), onRelease: () => G.BPC.buildEnd() },
+            },
+            superForcedBuild: {
+                trigger: { button: MouseButton.Left },
+                modifiers: { control: true, shift: true },
+                callbacks: {
+                    onPress: () => G.BPC.buildStart(true),
+                    onRelease: () => G.BPC.buildEnd(),
+                },
+            },
+            removePoleCables: {
+                trigger: { button: MouseButton.Left },
+                modifiers: { shift: true },
+                callbacks: { onPress: () => this.workspaceTools.removePoleCables() },
             },
             // EDIT
             copyEntitySettings: {

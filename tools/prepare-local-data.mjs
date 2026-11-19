@@ -14,6 +14,7 @@ import {
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { prepareGuiAssets } from './prepare-gui-assets.mjs'
 
 const version = '2.1.24'
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -163,6 +164,14 @@ try {
         dataset.fbeGameVersion = version
         dataset.fbeAssetFormat = 'png'
         dataset.fbeLocale = language
+        await mkdir(join(next, 'foundry-gui'), { recursive: true })
+        const quickbarNames = Object.fromEntries(
+            Object.entries(dataset.items).map(([name, proto]) => [name, proto.localised_name])
+        )
+        await writeFile(
+            join(next, 'foundry-gui', 'items.' + language + '.json'),
+            JSON.stringify(quickbarNames)
+        )
         for (const match of raw.matchAll(/"(__[\w-]+__\/[\w./-]+\.png)"/g)) files.add(match[1])
         locales[language] = language === values.locale ? 'data.json' : 'data.' + language + '.json'
         await writeFile(join(next, locales[language]), JSON.stringify(dataset))
@@ -183,6 +192,7 @@ try {
     ]) {
         files.add('__base__/graphics/icons/shortcut-toolbar/mip/' + shortcut + '-x56.png')
     }
+    await prepareGuiAssets(data, next)
     for (const asset of files) {
         const [, name, relative] = /^__([\w-]+)__\/(.+)$/.exec(asset)
         if (!['core', ...modules].includes(name) || relative.split('/').includes('..'))

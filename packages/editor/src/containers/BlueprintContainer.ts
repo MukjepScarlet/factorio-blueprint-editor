@@ -11,6 +11,7 @@ import {
     isMobile,
 } from 'pixi.js'
 import FD from '../core/factorioData'
+import { cursorQuality } from '../core/cursorQuality'
 import G from '../common/globals'
 import { Tile } from '../core/Tile'
 import { Entity } from '../core/Entity'
@@ -239,7 +240,7 @@ export class BlueprintContainer extends Container {
     panEnd: () => void
     moveStart: (dir: keyof MoveDirections) => boolean
     moveEnd: (dir: keyof MoveDirections) => void
-    buildStart: () => boolean
+    buildStart: (replaceCollisions?: boolean) => boolean
     buildEnd: () => void
     openEditor: () => boolean
     mineStart: () => boolean
@@ -414,6 +415,7 @@ export class BlueprintContainer extends Container {
 
         // Tri-state: undefined until the first drag decides whether to lock an axis.
         let constraint: boolean | undefined
+        let replaceWhileBuilding = false
         const build = (_x: number, _y: number, dx: number, dy: number): void => {
             if (constraint === undefined) {
                 const cX = Math.abs(Math.sign(dx))
@@ -427,16 +429,17 @@ export class BlueprintContainer extends Container {
                     }
                 }
             }
-            this.painting.placeEntityContainer()
+            this.painting.placeEntityContainer(replaceWhileBuilding)
         }
 
         let draggingCreateMode = false
-        this.buildStart = (): boolean => {
+        this.buildStart = (replaceCollisions = false): boolean => {
             if (this.mode !== EditorMode.PAINT) return false
 
             draggingCreateMode = true
+            replaceWhileBuilding = replaceCollisions
 
-            this.painting.placeEntityContainer()
+            this.painting.placeEntityContainer(replaceWhileBuilding)
 
             this.gridData.on('update32', build)
 
@@ -815,6 +818,7 @@ export class BlueprintContainer extends Container {
                         ? (entity.direction + 8) % 16
                         : entity.direction
                 this.spawnPaintContainer(itemName, direction)
+                cursorQuality.set(entity.quality ?? 'normal')
             }
         } else if (this.mode === EditorMode.PAINT) {
             this.painting.destroy()
@@ -1731,7 +1735,7 @@ export class BlueprintContainer extends Container {
                       this.tilePaintSlot,
                       this.entityPaintSlot,
                       this.wirePaintSlot,
-                      this.overlayContainer,
+                      ...this.overlayContainer.editingOverlays,
                       this.underlayContainer,
                   ]
                 : []),

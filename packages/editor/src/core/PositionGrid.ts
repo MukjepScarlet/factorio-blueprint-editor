@@ -486,6 +486,18 @@ export class PositionGrid {
         )
     }
 
+    public placementBlockers(name: string, pos: IPoint, direction = 0): Set<Entity> {
+        const { x: w, y: h } = getEntitySize(FD.entities[name], direction)
+        const inFootprint = this.getEntitiesInArea({ ...pos, w, h })
+        // Reuse the placement rules, including rail overlaps, gates, and ground objects beneath bridges.
+        const remove = new Set(inFootprint)
+        for (const existing of inFootprint) {
+            remove.delete(existing)
+            if (!this.isAreaAvailable(name, pos, direction, remove)) remove.add(existing)
+        }
+        return remove
+    }
+
     /**
      * Whether an entity may be placed here - true means placeable.
      *
@@ -526,7 +538,7 @@ export class PositionGrid {
      *
      * `ignore`, when given, drops the listed entities from consideration
      * entirely - as if they were not on the grid - without touching the grid
-     * itself. `canGroupRelocate` is the one caller: a group's own members
+     * itself. For `canGroupRelocate`, a group's own members
      * must not block each other's targets, and lifting every member out with
      * `removeTileData` first and putting them back in a `finally` used to do
      * the same job by mutating the grid for the length of the check, which

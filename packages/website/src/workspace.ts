@@ -10,9 +10,11 @@ import {
     waitForBlueprintTextures,
     settleRequestedTextures,
     editorLanguage,
+    cursorQuality,
     type AreaTool,
 } from '@fbe/editor'
 import './workspace.css'
+import { WorkshopPreferences } from './workshopPreferences'
 
 const channel = 'factorio-workspace'
 const text = (en: string, zh: string): string => (editorLanguage() === 'en' ? en : zh)
@@ -110,8 +112,14 @@ export class Workspace {
     private queue = Promise.resolve()
     private tool: AreaTool | 'paste' | null = null
     private highEntities = true
+    private preferences = new WorkshopPreferences()
     private selectionBox = document.createElement('div')
-    private drag?: { point: Position; id: number }
+    private drag?: {
+        point: Position
+        id: number
+        downgrade: boolean
+        placement: 'normal' | 'force' | 'super'
+    }
     private readonly editingPage: boolean
     private readonly fullScreenHUD: boolean
 
@@ -142,6 +150,53 @@ export class Workspace {
             }
         }
         window.addEventListener(
+            'wheel',
+            e => {
+                this.preferences.interruptTap()
+                if (!this.editingPage || !this.preferences.bindings.size || !this.model) return
+                const ids = this.preferences.match(e)
+                const action = ids.find(id => !id.startsWith('@'))
+                if (
+                    this.editor.openDialogCount &&
+                    !(
+                        this.editor.inventoryOpen &&
+                        (action === 'cycle-quality-up' || action === 'cycle-quality-down')
+                    )
+                )
+                    return
+                if (action) this.runShortcut(action, e)
+                e.preventDefault()
+                e.stopImmediatePropagation()
+            },
+            { capture: true, passive: false }
+        )
+        window.addEventListener(
+            'pointerdown',
+            e => {
+                this.preferences.interruptTap()
+                if (!this.editingPage || !this.model || this.editor.openDialogCount) return
+                const action = this.preferences.match(e).find(id => !id.startsWith('@'))
+                if (action && this.runShortcut(action)) {
+                    e.preventDefault()
+                    e.stopImmediatePropagation()
+                }
+            },
+            true
+        )
+        window.addEventListener('blur', () => this.preferences.interruptTap())
+        window.addEventListener(
+            'keyup',
+            e => {
+                if (
+                    this.preferences.releaseModifier(e) &&
+                    !this.readOnly &&
+                    !this.editor.openDialogCount
+                )
+                    this.useTool('alt-mode')
+            },
+            true
+        )
+        window.addEventListener(
             'keydown',
             e => {
                 if (
@@ -152,6 +207,26 @@ export class Workspace {
                     e.target instanceof HTMLTextAreaElement
                 )
                     return
+                if (this.preferences.bindings.size) {
+                    this.preferences.pressModifier(e)
+                    for (const action of this.preferences.match(e)) {
+                        if (
+                            action === 'alt-mode' &&
+                            /^(Alt|Shift|Control)(Left|Right)$/.test(e.code)
+                        )
+                            return
+                        if (e.repeat && !action.startsWith('@')) {
+                            e.preventDefault()
+                            return
+                        }
+                        if (this.runShortcut(action, e)) {
+                            e.preventDefault()
+                            e.stopImmediatePropagation()
+                            return
+                        }
+                    }
+                    return
+                }
                 const mod = e.ctrlKey || e.metaKey
                 const plain = !mod && !e.shiftKey && !e.altKey
                 if (plain && e.code === 'KeyB') {
@@ -193,8 +268,22 @@ export class Workspace {
 
     ready(loadModel: (value: Blueprint) => Promise<void>): void {
         this.loadModel = loadModel
+        cursorQuality.on('change', () => this.toolState())
         this.editor.useWorkspaceHUD()
         this.editor.setWorkspaceReadOnly(true)
+        const configure = (values: unknown, bindings: unknown): void => {
+            this.preferences.configure(
+                this.editor,
+                values,
+                bindings,
+                this.editingPage && !this.viewer
+            )
+            if (this.editingPage) send('settings-info', { modules: this.preferences.modules() })
+        }
+        window.addEventListener('foundry-preferences', event => {
+            const data: unknown = (event as CustomEvent<unknown>).detail
+            if (object(data)) configure(data.values, data.bindings)
+        })
         window.addEventListener('message', event => {
             const m = event.data
             if (
@@ -207,6 +296,9 @@ export class Workspace {
             this.queue = this.queue
                 .then(async () => {
                     switch (m.type) {
+                        case 'preferences':
+                            configure(m.values, m.bindings)
+                            break
                         case 'load': {
                             const warnings = await this.load(m.blueprint)
                             this.loadId = m.id
@@ -220,6 +312,24 @@ export class Workspace {
                         case 'tool':
                             if (typeof m.tool === 'string') this.useTool(m.tool, m.item)
                             break
+                        case 'quickbar-pick': {
+                            const slotAddress = m.slotAddress
+                            if (
+                                !this.model ||
+                                this.readOnly ||
+                                this.editor.openDialogCount ||
+                                typeof slotAddress !== 'number' ||
+                                !Number.isInteger(slotAddress) ||
+                                slotAddress < 0 ||
+                                slotAddress >= 100
+                            )
+                                break
+                            this.useTool('cancel')
+                            this.editor.workspaceTools.inventory(slotItem => {
+                                send('tool-state', { slotAddress, slotItem })
+                            })
+                            break
+                        }
                         case 'image': {
                             if (!this.model || this.model.isEmpty())
                                 throw new Error(
@@ -334,7 +444,11 @@ export class Workspace {
         this.fitScale = this.editor.workspaceViewport.scale
         this.previousView = ''
         this.detachHistory = model.history.onSettled(() => {
-            if (!this.readOnly) send('changed')
+            if (!this.readOnly) {
+                send('changed')
+                // undo/redo advance the history index after replaying the transaction.
+                queueMicrotask(() => this.toolState())
+            }
         })
         return warnings
     }
@@ -398,7 +512,11 @@ export class Workspace {
         send('tool-state', {
             tool: this.tool,
             hasClipboard: this.editor.workspaceTools.hasClipboard,
+            canUndo: this.model?.history.canUndo ?? false,
+            canRedo: this.model?.history.canRedo ?? false,
             highEntities: this.highEntities,
+            quality: cursorQuality.current,
+            altMode: this.editor.infoOverlayVisible,
             message,
         })
     }
@@ -413,17 +531,171 @@ export class Workspace {
         this.toolState(message)
     }
 
+    private runShortcut(action: string, event?: KeyboardEvent | WheelEvent): boolean {
+        if (!this.model) return false
+        if (action === 'zoom-in' || action === 'zoom-out') {
+            const direction = action === 'zoom-in' ? 1 : -1
+            if (event instanceof WheelEvent) {
+                const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1
+                this.editor.zoomAt(
+                    Math.exp(direction * Math.min(600, Math.abs(event.deltaY) * unit) * 0.0015),
+                    event.clientX,
+                    event.clientY
+                )
+            } else this.editor.zoomStep(direction > 0)
+            return true
+        }
+        if (action === 'zoom-1' || action === 'zoom-2') {
+            this.editor.zoomAt(
+                (action === 'zoom-2' ? 2 : 1) / this.editor.viewportScale,
+                innerWidth / 2,
+                innerHeight / 2
+            )
+            return true
+        }
+        if (action === 'back' || action === 'forward') return false
+        if (action.startsWith('ui-')) {
+            send('workshop-action', { action })
+            return true
+        }
+        if (action === 'fit') {
+            this.editor.fitWorkspace(this.fullScreenHUD)
+            this.fitScale = this.editor.workspaceViewport.scale
+            return true
+        }
+        if (action === 'menu') {
+            if (!this.readOnly && (this.tool || !['NONE', 'EDIT'].includes(this.editor.mode)))
+                this.useTool('cancel')
+            else send('workshop-action', { action: 'menu' })
+            return true
+        }
+        if (action === 'library' || action === 'search') {
+            send('workshop-action', { action })
+            return true
+        }
+        if (action === 'browse-prev' || action === 'browse-next') {
+            if (this.tool === 'paste')
+                this.editor.workspaceTools.cycleClipboard(action === 'browse-prev' ? 1 : -1)
+            else send('workshop-action', { action })
+            return true
+        }
+        if (this.readOnly) return false
+        if (action.startsWith('@')) {
+            if (this.tool && action === '@pipette') {
+                this.useTool('cancel')
+                return true
+            }
+            const transform = action.slice(1)
+            if (
+                this.tool === 'paste' &&
+                (transform === 'rotate' ||
+                    transform === 'reverseRotate' ||
+                    transform === 'flipHorizontal' ||
+                    transform === 'flipVertical')
+            ) {
+                if (!this.editor.workspaceTools.transformClipboard(transform))
+                    this.toolState(
+                        text('This selection cannot be transformed.', '此选区无法按这个方向变换。')
+                    )
+                return true
+            }
+            return false
+        }
+        if (
+            action === 'book' ||
+            action === 'rotate-bars' ||
+            action === 'next-bar' ||
+            action === 'prev-bar' ||
+            /^(row|slot)-\d+$/.test(action)
+        ) {
+            send('workshop-action', { action })
+            return true
+        }
+        if (action === 'red-wire' || action === 'green-wire' || action === 'copper-wire')
+            this.useTool('place', action)
+        else this.useTool(action)
+        return true
+    }
+
     private useTool(command: string, item?: unknown): void {
         if (!this.model || this.readOnly) {
             this.toolState(text('This blueprint is read-only.', '这份蓝图以只读方式打开。'))
             return
         }
+        // A quality change also applies to an item already attached to the mouse.
+        // Keep its orientation, placement preview and any open inventory.
+        if (
+            command === 'set-quality' ||
+            command === 'cycle-quality-up' ||
+            command === 'cycle-quality-down'
+        ) {
+            if (command === 'set-quality') cursorQuality.set(item)
+            else cursorQuality.step(command === 'cycle-quality-up' ? 1 : -1)
+            return
+        }
         const actions = this.editor.workspaceTools
+        if (command === 'rail-layer') {
+            if (!actions.toggleRailLayer())
+                this.toolState(
+                    text('Hold a rail to switch its layer.', '拿起铁轨后可切换地面和高架。')
+                )
+            return
+        }
+        if (command === 'alt-mode') {
+            this.editor.toggleWorkspaceInfo()
+            this.toolState()
+            return
+        }
+        if (command === 'oil') {
+            this.toolState(this.model.generatePipes())
+            return
+        }
+        if (command === 'alignment') {
+            this.editor.openBlueprintInfoEditor()
+            return
+        }
+        if (command === 'snap') {
+            this.model.snapToGrid = this.model.snapToGrid ? undefined : { x: 1, y: 1 }
+            return
+        }
+        if (command.startsWith('grid-') || command.startsWith('layout-')) {
+            const bp = this.model
+            const dir = command.split('-')[1],
+                x = dir === 'left' ? -1 : dir === 'right' ? 1 : 0,
+                y = dir === 'up' ? -1 : dir === 'down' ? 1 : 0
+            if (command.startsWith('grid-')) {
+                if (!bp.snapToGrid || !bp.absoluteSnapping) {
+                    this.toolState(
+                        text(
+                            'Enable absolute grid snapping first.',
+                            '请先在蓝图属性中启用绝对网格吸附。'
+                        )
+                    )
+                    return
+                }
+                const pos = bp.positionRelativeToGrid ?? { x: 0, y: 0 }
+                bp.positionRelativeToGrid = { x: pos.x + x, y: pos.y + y }
+            } else {
+                const step = bp.getFirstRailRelatedEntityPos() ? 2 : 1,
+                    delta = { x: x * step, y: y * step }
+                bp.history.transaction('Move blueprint', () => {
+                    const tiles = bp.tiles
+                        .valuesArray()
+                        .map(t => ({ x: t.x, y: t.y, name: t.name }))
+                    bp.removeTiles(tiles)
+                    for (const e of bp.entities.valuesArray()) e.moveBy(delta)
+                    for (const t of tiles)
+                        bp.createTiles(t.name, [{ x: t.x + delta.x, y: t.y + delta.y }])
+                })
+            }
+            return
+        }
         actions.clearCursor()
         switch (command) {
             case 'copy':
             case 'cut':
             case 'blueprint':
+            case 'apply-quality':
             case 'upgrade':
             case 'deconstruct':
                 this.setTool(
@@ -481,12 +753,17 @@ export class Workspace {
         this.selectionBox.hidden = false
     }
 
-    private finishTool(from: Position, to: Position): void {
+    private finishTool(
+        from: Position,
+        to: Position,
+        downgrade: boolean,
+        placement: 'normal' | 'force' | 'super'
+    ): void {
         const tool = this.tool
         if (!tool || this.readOnly) return
         try {
             if (tool === 'paste') {
-                const placed = this.editor.workspaceTools.paste(this.world(to))
+                const placed = this.editor.workspaceTools.paste(this.world(to), placement)
                 this.toolState(
                     placed
                         ? undefined
@@ -501,13 +778,18 @@ export class Workspace {
                 tool,
                 this.world(from),
                 this.world(to),
-                this.value().blueprint
+                this.value().blueprint,
+                downgrade
             )
             if (!result.count) {
                 this.toolState(
-                    tool === 'upgrade'
-                        ? text('No upgradeable buildings here.', '此范围内没有可升级的建筑。')
-                        : text('This area is empty.', '此范围内没有可操作的对象。')
+                    downgrade
+                        ? text('No lower-tier buildings here.', '此范围内没有可降级的建筑。')
+                        : tool === 'upgrade'
+                          ? text('No upgradeable buildings here.', '此范围内没有可升级的建筑。')
+                          : tool === 'apply-quality'
+                            ? text('No buildings in this selection.', '所选范围内没有建筑。')
+                            : text('This area is empty.', '此范围内没有可操作的对象。')
                 )
                 return
             }
@@ -529,7 +811,7 @@ export class Workspace {
         const input = this.input
         input.addEventListener('contextmenu', event => {
             event.preventDefault()
-            if (this.tool) this.setTool(null)
+            if (this.tool && this.tool !== 'upgrade') this.setTool(null)
         })
         input.addEventListener(
             'wheel',
@@ -542,10 +824,34 @@ export class Workspace {
             { passive: false }
         )
         input.addEventListener('pointerdown', e => {
-            if (this.tool && e.button === 0) {
+            const downgrade = this.tool === 'upgrade' && e.button === 2
+            const matches = this.preferences.match(e)
+            const modified = (id: string) =>
+                this.preferences.bindings.has('@' + id)
+                    ? matches.includes('@' + id)
+                    : e.button === 0 &&
+                      e.shiftKey &&
+                      !e.altKey &&
+                      (id === 'superForcedBuild'
+                          ? e.ctrlKey || e.metaKey
+                          : !e.ctrlKey && !e.metaKey)
+            const placement =
+                this.tool !== 'paste'
+                    ? 'normal'
+                    : modified('superForcedBuild')
+                      ? 'super'
+                      : modified('ghostBuild')
+                        ? 'force'
+                        : 'normal'
+            if (this.tool && (e.button === 0 || downgrade || placement !== 'normal')) {
                 e.preventDefault()
                 input.setPointerCapture(e.pointerId)
-                this.drag = { point: { x: e.clientX, y: e.clientY }, id: e.pointerId }
+                this.drag = {
+                    point: { x: e.clientX, y: e.clientY },
+                    id: e.pointerId,
+                    downgrade,
+                    placement,
+                }
                 if (this.tool !== 'paste') this.updateMarquee(this.drag.point, this.drag.point)
                 return
             }
@@ -587,10 +893,10 @@ export class Workspace {
         })
         input.addEventListener('pointerup', e => {
             if (this.drag?.id === e.pointerId) {
-                const from = this.drag.point
+                const { point: from, downgrade, placement } = this.drag
                 this.drag = undefined
                 this.selectionBox.hidden = true
-                this.finishTool(from, { x: e.clientX, y: e.clientY })
+                this.finishTool(from, { x: e.clientX, y: e.clientY }, downgrade, placement)
                 return
             }
             if (tap && points.has(e.pointerId) && this.model) {

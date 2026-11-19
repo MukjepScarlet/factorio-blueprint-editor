@@ -22,6 +22,7 @@ import { getSpriteData, SPRITE_GENERATION_FAILED } from './core/spriteDataBuilde
 export * from './core/bpString'
 export { editorLanguage, uiText } from './common/locale'
 export type { AreaTool } from './core/workspaceTools'
+export { cursorQuality } from './core/cursorQuality'
 export { waitForBlueprintTextures, settleRequestedTextures } from './common/globals'
 // OverlayContainer is exported for tests/overlay-container.spec.ts, which tallies
 // what createEntityInfo draws per entity. EntitySprite, getSpriteData and

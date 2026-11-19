@@ -168,6 +168,7 @@ export class EntityContainer {
         }
 
         this.m_Entity.on('recipe', onRecipeChange)
+        this.m_Entity.on('quality', this.redrawEntityInfo)
         this.m_Entity.on('direction', onDirectionChange)
         // Mirroring moves fluid connections and the circuit connector, as turning does.
         this.m_Entity.on('mirror', onDirectionChange)
@@ -189,6 +190,7 @@ export class EntityContainer {
 
         G.BPC.on('destroyed', () => {
             this.m_Entity.off('recipe', onRecipeChange)
+            this.m_Entity.off('quality', this.redrawEntityInfo)
             this.m_Entity.off('direction', onDirectionChange)
             this.m_Entity.off('directionType', onDirectionTypeChange)
             this.m_Entity.off('position', onPositionChange)

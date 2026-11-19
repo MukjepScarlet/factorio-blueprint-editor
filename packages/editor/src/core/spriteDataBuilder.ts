@@ -2125,7 +2125,7 @@ function draw_display_panel(e: DisplayPanelPrototype): (data: IDrawData) => read
 function draw_electric_energy_interface(
     e: ElectricEnergyInterfacePrototype
 ): (data: IDrawData) => readonly SpriteData[] {
-    return () => need(e, 'picture', 'layers')
+    return () => layersOf(need(e, 'picture'))
 }
 function draw_electric_pole(e: ElectricPolePrototype): (data: IDrawData) => readonly SpriteData[] {
     return (data: IDrawData) => [
@@ -2164,7 +2164,7 @@ function draw_elevated_rail(e: RailPrototype): (data: IDrawData) => readonly Spr
         const ps = railPictures(e, data.dir)
         return [ps.stone_path_background, ps.stone_path, ps.backplates, ps.metals]
             .filter(p => p !== undefined)
-            .map(p => sheetOf(p))
+            .flatMap(p => layersOf(sheetOf(p)))
     }
 }
 function draw_elevated_curved_rail_a(
@@ -2590,7 +2590,16 @@ function draw_straight_rail(e: RailPrototype): (data: IDrawData) => readonly Spr
 function draw_lightning_attractor(
     e: LightningAttractorPrototype
 ): (data: IDrawData) => readonly SpriteData[] {
-    return () => (e as any).chargable_graphics.picture.layers
+    return () => {
+        const picture = e.chargable_graphics?.picture
+        if (picture) return layersOf(picture)
+        // The Fulgoran ruin's idle body is a stateless variation sheet.
+        const visual = need(e, 'stateless_visualisation')
+        return (Array.isArray(visual) ? visual : [visual]).flatMap(({ animation }) => {
+            if (!animation) return []
+            return layersOf(sheetOf(Array.isArray(animation) ? animation[0] : animation))
+        })
+    }
 }
 function draw_linked_belt(e: LinkedBeltPrototype): (data: IDrawData) => readonly SpriteData[] {
     return (data: IDrawData) => {
@@ -2731,8 +2740,15 @@ function draw_mining_drill(e: MiningDrillPrototype): (data: IDrawData) => readon
     }
 }
 function draw_offshore_pump(e: OffshorePumpPrototype): (data: IDrawData) => readonly SpriteData[] {
-    return (data: IDrawData) =>
-        dirLayers(need(e, 'graphics_set', 'animation'), util.getDirName(data.dir))
+    return (data: IDrawData) => {
+        const set = need(e, 'graphics_set')
+        const dir = util.getDirName(data.dir)
+        return [
+            ...(set.base_pictures ? dirLayers(set.base_pictures, dir) : []),
+            ...dirLayers(need(set, 'animation'), dir),
+            ...(set.glass_pictures ? dirLayers(set.glass_pictures, dir) : []),
+        ]
+    }
 }
 function draw_pipe(e: PipePrototype): (data: IDrawData) => readonly SpriteData[] {
     return (data: IDrawData) => {
@@ -2848,7 +2864,13 @@ function draw_proxy_container(
     return () => (e as any).picture.layers
 }
 function draw_pump(e: PumpPrototype): (data: IDrawData) => readonly SpriteData[] {
-    return (data: IDrawData) => [dirEntry(need(e, 'animations'), util.getDirName(data.dir))]
+    return (data: IDrawData) => {
+        const dir = util.getDirName(data.dir)
+        return [
+            ...dirLayers(need(e, 'animations'), dir),
+            ...(e.glass_pictures ? dirLayers(e.glass_pictures, dir) : []),
+        ]
+    }
 }
 function draw_radar(e: RadarPrototype): (data: IDrawData) => readonly SpriteData[] {
     return () => need(e, 'pictures', 'layers')

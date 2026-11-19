@@ -202,6 +202,14 @@ export class History {
     private activeTransaction: Transaction | undefined
     private transactionHistory: Transaction[] = []
 
+    public get canUndo(): boolean {
+        return this.historyIndex > 0
+    }
+
+    public get canRedo(): boolean {
+        return this.historyIndex < this.transactionHistory.length
+    }
+
     /** True while `undo`, `redo` or a deferred `Transaction.apply` is replaying actions. */
     private replaying = false
 

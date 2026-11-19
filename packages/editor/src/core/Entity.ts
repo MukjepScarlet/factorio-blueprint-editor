@@ -182,6 +182,7 @@ export interface EntityEvents {
     mirror: []
     directionType: []
     recipe: [recipe: string | undefined]
+    quality: []
     modules: [modules: (string | undefined)[]]
     splitterInputPriority: [priority: FilterPriority | undefined]
     splitterOutputPriority: [priority: FilterPriority | undefined]
@@ -285,11 +286,18 @@ export class Entity extends EventEmitter<EntityEvents> {
 
     /**
      * The entity's own quality as the blueprint stores it, undefined when the
-     * blueprint leaves it out - which is how Factorio writes normal. Read-only
-     * for now: the editor draws it (#348) but has no picker for it.
+     * blueprint leaves it out - which is how Factorio writes normal.
      */
     public get quality(): string | undefined {
         return this.m_rawEntity.quality
+    }
+    public set quality(value: string | undefined) {
+        const next = value === 'normal' ? undefined : value
+        if ((this.quality ?? 'normal') === (next ?? 'normal')) return
+        this.m_BP.history
+            .updateValue(this.m_rawEntity, 'quality', next, 'Change entity quality')
+            .onDone(() => this.emit('quality'))
+            .commit()
     }
 
     /** Entity size */
@@ -563,10 +571,34 @@ export class Entity extends EventEmitter<EntityEvents> {
 
     /**
      * The recipe's quality as the blueprint stores it, undefined when it is left
-     * out. Read-only, like `quality`: drawn as a badge on the recipe icon.
+     * out. The recipe quality is independent of the machine and its modules.
      */
     public get recipeQuality(): string | undefined {
         return this.m_rawEntity.recipe_quality
+    }
+
+    public setQualifiedRecipe(name: string | undefined, quality: string | undefined): void {
+        this.m_BP.history.transaction('Change recipe', () => {
+            this.recipe = name
+            this.recipeQuality = name ? quality : undefined
+        })
+    }
+    public set recipeQuality(value: string | undefined) {
+        const next = value === 'normal' ? undefined : value
+        if (this.recipeQuality === next) return
+        this.m_BP.history
+            .updateValue(this.m_rawEntity, 'recipe_quality', next, 'Change recipe quality')
+            .onDone(() => this.emit('recipe', this.recipe))
+            .commit()
+    }
+
+    public setModuleSlot(index: number, name: string, quality: string | undefined): void {
+        const names = this.modules
+        if (index < 0 || index >= names.length) return
+        const qualities = this.moduleQualities
+        names[index] = name
+        qualities[index] = quality === 'normal' ? undefined : quality
+        this.writeModules(names, qualities)
     }
 
     /** Recipes this entity can accept */

@@ -4,7 +4,6 @@ import G from '../common/globals'
 import { Entity } from '../core/Entity'
 import F from '../UI/controls/functions'
 import { BlueprintContainer } from './BlueprintContainer'
-import { EntitySprite } from './EntitySprite'
 
 export class IllegalFlipError {
     public message: string
@@ -18,7 +17,7 @@ export enum Axis {
     Y,
 }
 
-export abstract class PaintContainer extends Container<EntitySprite> {
+export abstract class PaintContainer<Child extends Container = Container> extends Container<Child> {
     protected readonly bpc: BlueprintContainer
     private _name: string
     private icon: Container
@@ -42,7 +41,7 @@ export abstract class PaintContainer extends Container<EntitySprite> {
 
         this._children_tint = F.rgbToColorSource(0.4, 1, 0.4)
 
-        this.on('childAdded', (s: EntitySprite) => {
+        this.on('childAdded', (s: Child) => {
             s.tint = this._children_tint
         })
 
@@ -209,5 +208,5 @@ export abstract class PaintContainer extends Container<EntitySprite> {
     public abstract removeContainerUnder(): void
 
     // override
-    public abstract placeEntityContainer(): void
+    public abstract placeEntityContainer(replaceCollisions?: boolean): void
 }

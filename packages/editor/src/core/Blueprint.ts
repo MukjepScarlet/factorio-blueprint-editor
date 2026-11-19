@@ -795,12 +795,43 @@ class Blueprint extends EventEmitter<BlueprintEvents> {
     public removeEntities(entities: Entity[]): void {
         this.history.transaction('Remove entities', () => {
             for (const e of entities) {
+                if (e.schedule) e.schedule = undefined
                 this.removeEntity(e)
+            }
+            if (entities.length && this.stockConnections?.length) {
+                const removed = new Set(entities.map(entity => entity.entityNumber))
+                const connections = this.stockConnections.flatMap(row => {
+                    if (
+                        !row ||
+                        typeof row !== 'object' ||
+                        !('stock' in row) ||
+                        typeof row.stock !== 'number'
+                    )
+                        return [row]
+                    if (removed.has(row.stock)) return []
+                    const backRemoved =
+                        'back' in row && typeof row.back === 'number' && removed.has(row.back)
+                    const frontRemoved =
+                        'front' in row && typeof row.front === 'number' && removed.has(row.front)
+                    if (!backRemoved && !frontRemoved) return [row]
+                    const kept = {
+                        ...row,
+                        back: 'back' in row && !backRemoved ? row.back : undefined,
+                        front: 'front' in row && !frontRemoved ? row.front : undefined,
+                    }
+                    return kept.front || kept.back ? [kept] : []
+                })
+                this.setStockConnections(connections)
             }
         })
     }
 
-    public fastReplaceEntity(name: string, direction: number, position: IPoint): boolean {
+    public fastReplaceEntity(
+        name: string,
+        direction: number,
+        position: IPoint,
+        quality?: string
+    ): boolean {
         const entity = this.entityPositionGrid.checkFastReplaceableGroup(name, direction, position)
 
         if (!entity) return false
@@ -813,6 +844,7 @@ class Blueprint extends EventEmitter<BlueprintEvents> {
             this.createEntity({
                 name,
                 direction,
+                quality,
                 position: entity.position,
                 entity_number: entity.entityNumber,
             }).pasteSettings(entity)
@@ -891,6 +923,10 @@ class Blueprint extends EventEmitter<BlueprintEvents> {
         for (const [, e] of this.entities) {
             switch (e.type) {
                 case 'legacy-straight-rail':
+                case 'elevated-straight-rail':
+                case 'elevated-half-diagonal-rail':
+                case 'elevated-curved-rail-a':
+                case 'elevated-curved-rail-b':
                 case 'straight-rail':
                 case 'half-diagonal-rail':
                 case 'curved-rail-a':

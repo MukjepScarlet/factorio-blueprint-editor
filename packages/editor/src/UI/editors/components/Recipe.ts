@@ -5,6 +5,7 @@ import G from '../../../common/globals'
 import { Entity, EntityEvents } from '../../../core/Entity'
 import { Slot } from '../../controls/Slot'
 import F from '../../controls/functions'
+import { cursorQuality } from '../../../core/cursorQuality'
 
 /** Module Slots for Entity */
 export class Recipe extends Slot<undefined> {
@@ -36,7 +37,7 @@ export class Recipe extends Slot<undefined> {
                 this.content = undefined
             }
         } else {
-            this.content = F.SafeIcon(recipe, () => F.CreateIcon(recipe))
+            this.content = F.CreateSlotIcon(recipe, this.m_Entity.recipeQuality)
         }
         this.emit('changed')
     }
@@ -46,11 +47,17 @@ export class Recipe extends Slot<undefined> {
     private readonly onSlotPointerDown = (e: FederatedPointerEvent): void => {
         e.stopPropagation()
         if (e.button === 0) {
-            G.UI.createInventory(uiText('Select Recipe'), this.m_Entity.acceptedRecipes, name => {
-                this.m_Entity.recipe = name
-            })
+            G.UI.createInventory(
+                uiText('Select Recipe'),
+                this.m_Entity.acceptedRecipes,
+                name => {
+                    this.m_Entity.setQualifiedRecipe(name, cursorQuality.blueprintValue)
+                },
+                true,
+                true
+            )
         } else if (e.button === 2) {
-            this.m_Entity.recipe = undefined
+            this.m_Entity.setQualifiedRecipe(undefined, undefined)
         }
     }
 }

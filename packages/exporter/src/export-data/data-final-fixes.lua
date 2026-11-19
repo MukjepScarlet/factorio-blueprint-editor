@@ -77,6 +77,12 @@ local function localise(obj, typeArg)
         obj.localised_name = localiseTemplate(obj.localised_name)
     else
         local str = locale[typeArg .. '-name.' .. obj.name]
+        -- Placeable items inherit the name of the entity or tile when the game
+        -- does not define a separate item-name entry (e.g. pump, steel-chest).
+        if not str and typeArg == 'item' then
+            if obj.place_result then str = locale['entity-name.' .. obj.place_result] end
+            if not str and obj.place_as_tile then str = locale['tile-name.' .. obj.place_as_tile.result] end
+        end
         if str ~= nil then
             obj.localised_name = str
         else

@@ -221,6 +221,17 @@ test('site toolbar applies area tools to entities, wires and tiles, and exports 
     expect((await result('green')).entities.find(e => e.entity_number === 1001)?.name).toBe(
         'fast-transport-belt'
     )
+    await transmit(page, 'tool', { tool: 'upgrade' })
+    await expect(page.frameLocator('iframe').locator('.workspace-input')).toHaveAttribute(
+        'data-tool',
+        'upgrade'
+    )
+    await page.mouse.click(view.x + view.scale * 52.5, view.y + view.scale * 18.5, {
+        button: 'right',
+    })
+    expect((await result('green-reverse')).entities.find(e => e.entity_number === 1001)?.name).toBe(
+        'transport-belt'
+    )
     await transmit(page, 'image', { id: 'png' })
     await reply(page, 'image-result', 'png')
     const png = await page.evaluate(async () => {
@@ -284,6 +295,51 @@ test('hidden elevated rails leave buildings underneath selectable and number key
     ).toEqual([2])
     await page.keyboard.press('1')
     expect((await reply(page, 'quick-slot')).index).toBe(0)
+})
+
+test('quality changes are undoable and the placement cursor uses the selected tier', async ({
+    page,
+    baseURL,
+}) => {
+    await open(page, baseURL, 'editor')
+    await transmit(page, 'load', { id: 'quality', blueprint: source })
+    expect((await reply(page, 'loaded', 'quality')).editable).toBe(true)
+    const view = await viewport(page)
+    const at = async (x: number, y: number) => {
+        await page.mouse.move(view.x + view.scale * x, view.y + view.scale * y)
+        await page.mouse.click(view.x + view.scale * x, view.y + view.scale * y)
+    }
+    await transmit(page, 'tool', { tool: 'set-quality', item: 'legendary' })
+    await transmit(page, 'tool', { tool: 'apply-quality' })
+    await expect(page.frameLocator('iframe').locator('.workspace-input')).toHaveAttribute(
+        'data-tool',
+        'apply-quality'
+    )
+    await at(44.5, 21.5)
+    await transmit(page, 'export', { id: 'legendary' })
+    const changed = (await reply(page, 'exported', 'legendary')).blueprint?.blueprint
+    expect(changed?.entities.find(e => e.entity_number === 901)?.quality).toBe('legendary')
+    expect(changed?.wires).toEqual(source.blueprint.wires)
+    await transmit(page, 'tool', { tool: 'undo' })
+    await transmit(page, 'export', { id: 'ordinary' })
+    expect((await reply(page, 'exported', 'ordinary')).blueprint).toEqual(source)
+    await transmit(page, 'tool', { tool: 'cycle-quality-down' })
+    await transmit(page, 'tool', { tool: 'place', item: 'iron-chest' })
+    await expect(page.frameLocator('iframe').locator('.workspace-input')).toHaveAttribute(
+        'data-tool',
+        ''
+    )
+    await at(45.5, 21.5)
+    await transmit(page, 'export', { id: 'new-chest' })
+    expect(
+        (await reply(page, 'exported', 'new-chest')).blueprint?.blueprint.entities
+    ).toContainEqual(
+        expect.objectContaining({
+            name: 'iron-chest',
+            quality: 'epic',
+            position: { x: 45.5, y: 21.5 },
+        })
+    )
 })
 
 test('a cold texture is painted before the host reports the preview loaded', async ({

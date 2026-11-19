@@ -328,9 +328,16 @@ function CreateQualityBadge(
     quality: string | undefined,
     bottomLeft: { x: number; y: number },
     size: number
-): Graphics | undefined {
+): Container | undefined {
     const style = qualityBadgeStyle(quality)
     if (style === undefined) return undefined
+    const gameIcon = quality && FD.signalIcons?.[quality]
+    if (gameIcon && gameIcon.signalType === 'quality') {
+        const badge = CreateIconFrom(gameIcon, size, false)
+        badge.label = `quality-badge:${quality}`
+        badge.position.set(bottomLeft.x, bottomLeft.y - size)
+        return badge
+    }
     const badge = new Graphics()
     for (const [x, y] of style.pips) {
         badge
@@ -449,6 +456,16 @@ function SafeIcon(name: string, build: () => Container): Container {
     }
 }
 
+/** Both sprites share the 32px slot coordinates, independent of the item's texture scale. */
+function CreateSlotIcon(name: string, quality?: string): Container {
+    const icon = SafeIcon(name, () => CreateIcon(name))
+    const badge = CreateQualityBadge(quality, { x: -16, y: 16 }, 16)
+    if (!badge) return icon
+    const group = new Container()
+    group.addChild(icon, badge)
+    return group
+}
+
 export default {
     ShadeColor,
     DrawRectangle,
@@ -456,6 +473,7 @@ export default {
     CreateIcon,
     CreateIconFrom,
     CreateIconWithAmount,
+    CreateSlotIcon,
     CreateQualityBadge,
     CreateRecipe,
     SafeIcon,

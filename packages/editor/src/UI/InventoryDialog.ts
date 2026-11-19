@@ -1,4 +1,5 @@
 import { uiText } from '../common/locale'
+import { cursorQuality, qualityTiers } from '../core/cursorQuality'
 import { Container, Graphics, Rectangle, Text } from 'pixi.js'
 import FD, { localisedName, recipeIngredients, recipeResults } from '../core/factorioData'
 import F from './controls/functions'
@@ -115,13 +116,39 @@ export class InventoryDialog extends Dialog {
         // Off for DisplayPanelIcon/BlueprintIconSlot: both pick from
         // items/fluids/signals with no recipe, so the panel would only ever
         // show as a permanently empty bar.
-        showRecipePanel = true
+        showRecipePanel = true,
+        showQuality = itemsFilter === undefined
     ) {
         super(InventoryDialog.computeWidth(itemsFilter), 442, uiText(title))
 
         this.m_ShowRecipePanel = showRecipePanel
 
         const D = InventoryDialog
+        if (
+            showQuality &&
+            qualityTiers.every(tier => FD.signalIcons?.[tier]?.signalType === 'quality')
+        ) {
+            const buttons = qualityTiers.map((tier, index) => {
+                const button = new Button(tier, 26, 26)
+                button.label = `choose-quality:${tier}`
+                button.position.set(this.width - 12 - (qualityTiers.length - index) * 28, 8)
+                button.content = F.CreateIconFrom(FD.signalIcons[tier], 21)
+                button.on('pointerdown', e => {
+                    if (e.button === 0) {
+                        e.stopPropagation()
+                        cursorQuality.set(tier)
+                    }
+                })
+                this.addChild(button)
+                return button
+            })
+            const refresh = (): void => {
+                for (const b of buttons) b.active = b.data === cursorQuality.current
+            }
+            refresh()
+            cursorQuality.on('change', refresh)
+            this.once('destroyed', () => cursorQuality.off('change', refresh))
+        }
 
         this.m_InventoryGroups = new Container()
         this.m_InventoryGroups.position.set(12, 46)

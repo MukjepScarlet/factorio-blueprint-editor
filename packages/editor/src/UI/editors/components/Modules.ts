@@ -5,6 +5,7 @@ import G from '../../../common/globals'
 import { Entity, EntityEvents } from '../../../core/Entity'
 import { Slot } from '../../controls/Slot'
 import F from '../../controls/functions'
+import { cursorQuality } from '../../../core/cursorQuality'
 
 /** Module Slots for Entity */
 export class Modules extends Container<Slot<number>> {
@@ -49,7 +50,7 @@ export class Modules extends Container<Slot<number>> {
             // from the test to the use.
             const module = this.m_Modules[slotIndex]
             if (module !== undefined) {
-                slot.content = F.SafeIcon(module, () => F.CreateIcon(module))
+                this.updateContent(slot, module)
             }
             this.addChild(slot)
         }
@@ -77,7 +78,7 @@ export class Modules extends Container<Slot<number>> {
                 slot.content = undefined
             }
         } else {
-            slot.content = F.SafeIcon(module, () => F.CreateIcon(module))
+            slot.content = F.CreateSlotIcon(module, this.m_Entity.moduleQualities[slot.data])
         }
         this.emit('changed')
     }
@@ -89,10 +90,15 @@ export class Modules extends Container<Slot<number>> {
         const slot = e.target as Slot<number>
         const index = slot.data
         if (e.button === 0) {
-            G.UI.createInventory(uiText('Select Module'), this.m_Entity.acceptedModules, name => {
-                this.m_Modules[index] = name
-                this.m_Entity.modules = this.m_Modules
-            })
+            G.UI.createInventory(
+                uiText('Select Module'),
+                this.m_Entity.acceptedModules,
+                name => {
+                    this.m_Entity.setModuleSlot(index, name, cursorQuality.blueprintValue)
+                },
+                true,
+                true
+            )
         } else if (e.button === 2) {
             this.m_Modules[index] = undefined
             this.m_Entity.modules = this.m_Modules

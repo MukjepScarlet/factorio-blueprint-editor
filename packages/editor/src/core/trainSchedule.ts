@@ -1,3 +1,4 @@
+import { editorLanguage, uiText } from '../common/locale'
 import { ICondition, IScheduleWaitCondition, ScheduleData } from '../types'
 
 /*
@@ -89,17 +90,17 @@ const seconds = (ticks: number | undefined): string =>
     `fuel_item_count_any` and their like), with that condition after it.
 */
 const LABELS: Record<string, (c: IScheduleWaitCondition) => string> = {
-    time: c => `Time passed${seconds(c.ticks)}`,
-    inactivity: c => `Inactivity${seconds(c.ticks)}`,
-    full: () => 'Full cargo',
-    empty: () => 'Empty cargo',
-    not_empty: () => 'Cargo not empty',
-    passenger_present: () => 'Passenger present',
-    passenger_not_present: () => 'Passenger not present',
-    at_station: c => `At station ${c.station ?? '?'}`,
-    not_at_station: c => `Not at station ${c.station ?? '?'}`,
-    specific_destination_not_full: c => `Destination not full ${c.station ?? '?'}`,
-    destination_full_or_no_path: () => 'Destination full or no path',
+    time: c => `${uiText('Time passed')}${seconds(c.ticks)}`,
+    inactivity: c => `${uiText('Inactivity')}${seconds(c.ticks)}`,
+    full: () => uiText('Full cargo'),
+    empty: () => uiText('Empty cargo'),
+    not_empty: () => uiText('Cargo not empty'),
+    passenger_present: () => uiText('Passenger present'),
+    passenger_not_present: () => uiText('Passenger not present'),
+    at_station: c => `${uiText('At station')} ${c.station ?? '?'}`,
+    not_at_station: c => `${uiText('Not at station')} ${c.station ?? '?'}`,
+    specific_destination_not_full: c => `${uiText('Destination not full')} ${c.station ?? '?'}`,
+    destination_full_or_no_path: () => uiText('Destination full or no path'),
 }
 
 const operand = (c: ICondition): string => {
@@ -126,35 +127,39 @@ export function describeWaitConditions(conditions: readonly IScheduleWaitConditi
         .map((c, i) =>
             i === 0
                 ? describeWaitCondition(c)
-                : `${c.compare_type === 'or' ? 'or' : 'and'} ${describeWaitCondition(c)}`
+                : `${uiText(c.compare_type === 'or' ? 'or' : 'and')} ${describeWaitCondition(c)}`
         )
         .join(' ')
 }
 
 function stopLine(stop: ScheduleStop): string {
-    const name = stop.station ?? '(rail)'
-    const temporary = stop.temporary ? ' (temporary)' : ''
+    const name = stop.station ?? uiText('(rail)')
+    const temporary = stop.temporary ? uiText(' (temporary)') : ''
     const conditions = describeWaitConditions(stop.conditions)
     return conditions === '' ? `${name}${temporary}` : `${name}${temporary}: ${conditions}`
 }
 
 /** One line per stop, then the interrupts, headed by the group when there is one. */
 export function scheduleLines(schedule: ScheduleData | undefined): string[] {
-    if (schedule === undefined) return ['Schedule: none']
+    if (schedule === undefined) return [uiText('Schedule: none')]
 
     const s = normaliseSchedule(schedule)
-    const lines = [s.group === undefined ? 'Schedule:' : `Schedule (group ${s.group}):`]
-    if (s.stops.length === 0) lines.push('  no stops')
+    const groupTitle =
+        editorLanguage() === 'en'
+            ? `Schedule (group ${s.group}):`
+            : `列车时刻表（分组：${s.group}）`
+    const lines = [s.group === undefined ? uiText('Schedule:') : groupTitle]
+    if (s.stops.length === 0) lines.push('  ' + uiText('no stops'))
     for (const [i, stop] of s.stops.entries()) {
         lines.push(`${i + 1}. ${stopLine(stop)}`)
     }
 
     if (s.interrupts.length > 0) {
-        lines.push('Interrupts:')
+        lines.push(uiText('Interrupts:'))
         for (const interrupt of s.interrupts) {
             const when = describeWaitConditions(interrupt.conditions)
-            const name = interrupt.name ?? '(unnamed)'
-            lines.push(when === '' ? name : `${name} - when ${when}`)
+            const name = interrupt.name ?? uiText('(unnamed)')
+            lines.push(when === '' ? name : `${name} - ${uiText('when')} ${when}`)
             for (const target of interrupt.targets) {
                 lines.push(`  -> ${stopLine(target)}`)
             }
@@ -165,7 +170,9 @@ export function scheduleLines(schedule: ScheduleData | undefined): string[] {
 
 /** The last line of a cut schedule, counting the lines it stands in for. */
 export const moreLines = (count: number): string =>
-    `... ${count} more ${count === 1 ? 'line' : 'lines'}`
+    editorLanguage() === 'en'
+        ? `... ${count} more ${count === 1 ? 'line' : 'lines'}`
+        : `… 另有 ${count} 行`
 
 /**
  * The longest start of `lines` that `fits`, followed by a line counting the

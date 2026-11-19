@@ -1,3 +1,4 @@
+import { uiText } from '../../../common/locale'
 import { Container, FederatedPointerEvent } from 'pixi.js'
 import EventEmitter from 'eventemitter3'
 import G from '../../../common/globals'
@@ -88,7 +89,7 @@ export class Modules extends Container<Slot<number>> {
         const slot = e.target as Slot<number>
         const index = slot.data
         if (e.button === 0) {
-            G.UI.createInventory('Select Module', this.m_Entity.acceptedModules, name => {
+            G.UI.createInventory(uiText('Select Module'), this.m_Entity.acceptedModules, name => {
                 this.m_Modules[index] = name
                 this.m_Entity.modules = this.m_Modules
             })

@@ -1,3 +1,4 @@
+import { uiText } from '../../../common/locale'
 import { FederatedPointerEvent } from 'pixi.js'
 import EventEmitter from 'eventemitter3'
 import G from '../../../common/globals'
@@ -45,7 +46,7 @@ export class Recipe extends Slot<undefined> {
     private readonly onSlotPointerDown = (e: FederatedPointerEvent): void => {
         e.stopPropagation()
         if (e.button === 0) {
-            G.UI.createInventory('Select Recipe', this.m_Entity.acceptedRecipes, name => {
+            G.UI.createInventory(uiText('Select Recipe'), this.m_Entity.acceptedRecipes, name => {
                 this.m_Entity.recipe = name
             })
         } else if (e.button === 2) {

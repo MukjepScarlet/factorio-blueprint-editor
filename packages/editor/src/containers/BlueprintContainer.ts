@@ -731,6 +731,22 @@ export class BlueprintContainer extends Container {
         this.overlayContainer.visible = entities
     }
 
+    public highEntities = true
+
+    public isSelectableEntity(entity: Entity): boolean {
+        return this.highEntities || !entity.isTall
+    }
+
+    public setTallVisibility(visible: boolean): void {
+        this.highEntities = visible
+        this.clearSelection()
+        for (const entity of this.bp.entities.valuesArray()) {
+            if (entity.isTall)
+                EntityContainer.mappings.get(entity.entityNumber)?.setTallVisibility(visible)
+        }
+        this.updateHoverContainer(true)
+    }
+
     public get mode(): EditorMode {
         return this._mode
     }
@@ -857,7 +873,7 @@ export class BlueprintContainer extends Container {
                 h: H,
             })
             this.overlayContainer.setSelectionCount(entities.length)
-            onChange(entities)
+            onChange(entities.filter(e => this.isSelectableEntity(e)))
         }
         updateFn(startPos.x, startPos.y)
         this.gridData.on('update32', updateFn, this)
@@ -1124,10 +1140,13 @@ export class BlueprintContainer extends Container {
         if (this.mode !== EditorMode.NONE && this.mode !== EditorMode.EDIT) return false
         if (this.selectedEntities.size === 0) return false
 
-        const pressed = this.bp.entityPositionGrid.getEntityAtPosition({
-            x: this.gridData.x32,
-            y: this.gridData.y32,
-        })
+        const pressed = this.bp.entityPositionGrid.getEntityAtPosition(
+            {
+                x: this.gridData.x32,
+                y: this.gridData.y32,
+            },
+            e => this.isSelectableEntity(e)
+        )
         if (pressed === undefined || !this.selectedEntities.has(pressed)) return false
 
         this.updateHoverContainer(true)
@@ -1385,10 +1404,13 @@ export class BlueprintContainer extends Container {
 
         if (!this.bp) return
 
-        const entity = this.bp.entityPositionGrid.getEntityAtPosition({
-            x: this.gridData.x32,
-            y: this.gridData.y32,
-        })
+        const entity = this.bp.entityPositionGrid.getEntityAtPosition(
+            {
+                x: this.gridData.x32,
+                y: this.gridData.y32,
+            },
+            e => this.isSelectableEntity(e)
+        )
         const eC = entity ? EntityContainer.mappings.get(entity.entityNumber) : undefined
 
         if (eC && this.hoverContainer === eC) return
@@ -1646,7 +1668,7 @@ export class BlueprintContainer extends Container {
         this.overlayContainer.alpha = alpha
     }
 
-    public centerViewport(margin = 0): void {
+    public centerViewport(margin = 0, verticalInset?: { top: number; bottom: number }): void {
         const bounds = this.bp.isEmpty()
             ? new Rectangle(-16 * 32, -16 * 32, 32 * 32, 32 * 32)
             : this.getBlueprintBounds()
@@ -1659,7 +1681,8 @@ export class BlueprintContainer extends Container {
             {
                 x: (this.size.x - bounds.width) / 2 - bounds.x,
                 y: (this.size.y - bounds.height) / 2 - bounds.y,
-            }
+            },
+            verticalInset
         )
     }
 
@@ -1693,14 +1716,28 @@ export class BlueprintContainer extends Container {
      * `clampPictureResolution` - so a large request comes back smaller rather
      * than failing, with a warning through `G.logger` naming the scale used.
      */
-    public async getPicture(resolution = this.pictureResolution): Promise<Blob> {
+    public async getPicture(
+        resolution = this.pictureResolution,
+        blueprintOnly = false
+    ): Promise<Blob> {
         if (this.bp.isEmpty()) throw new Error('Cannot take a picture of an empty blueprint')
 
         const frame = this.getBlueprintBounds()
-        const gridVisible = this.grid.visible
-        const chunkGridVisible = this.chunkGrid.visible
-        this.grid.visible = false
-        this.chunkGrid.visible = false
+        const excluded = [
+            this.grid,
+            this.chunkGrid,
+            ...(blueprintOnly
+                ? [
+                      this.tilePaintSlot,
+                      this.entityPaintSlot,
+                      this.wirePaintSlot,
+                      this.overlayContainer,
+                      this.underlayContainer,
+                  ]
+                : []),
+        ]
+        const visibility = excluded.map(layer => layer.visible)
+        for (const layer of excluded) layer.visible = false
         const used = clampPictureResolution(resolution, frame.width, frame.height, maxTextureSize())
         let texture: Texture
         try {
@@ -1713,8 +1750,9 @@ export class BlueprintContainer extends Container {
                 },
             })
         } finally {
-            this.grid.visible = gridVisible
-            this.chunkGrid.visible = chunkGridVisible
+            excluded.forEach((layer, index) => {
+                layer.visible = visibility[index]
+            })
         }
 
         let toBlob: (callback: (blob: Blob | null) => void) => void

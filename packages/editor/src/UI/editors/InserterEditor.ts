@@ -1,3 +1,4 @@
+import { uiText } from '../../common/locale'
 import { Entity } from '../../core/Entity'
 import { Switch } from '../controls/Switch'
 import { Enable } from '../controls/Enable'
@@ -17,7 +18,7 @@ export class InserterEditor extends Editor {
         if (this.m_Entity.filterSlots > 0) {
             const filterMode = this.m_Entity.filterMode
 
-            const filterModeWhitelist = new Enable(filterMode === 'whitelist', 'Whitelist')
+            const filterModeWhitelist = new Enable(filterMode === 'whitelist', uiText('Whitelist'))
             filterModeWhitelist.position.set(140, 45)
             this.addChild(filterModeWhitelist)
 
@@ -25,12 +26,16 @@ export class InserterEditor extends Editor {
             filterModeSwitch.position.set(210, 45)
             this.addChild(filterModeSwitch)
 
-            const filterModeBlacklist = new Enable(filterMode === 'blacklist', 'Blacklist')
+            const filterModeBlacklist = new Enable(filterMode === 'blacklist', uiText('Blacklist'))
             filterModeBlacklist.position.set(260, 45)
             this.addChild(filterModeBlacklist)
 
             // Add Filters
-            this.addLabel(140, 56 + 25, `Filter${this.m_Entity.filterSlots === 1 ? '' : 's'}:`)
+            this.addLabel(
+                140,
+                56 + 25,
+                uiText(this.m_Entity.filterSlots === 1 ? 'Filter:' : 'Filters:')
+            )
             this.addFilters(208, 70)
 
             // Events
@@ -91,7 +96,7 @@ export class InserterEditor extends Editor {
 
         const checkbox = new Checkbox(
             this.m_Entity.inserterStackSizeOverride !== undefined,
-            'Override stack size'
+            uiText('Override stack size')
         )
         checkbox.position.set(140, y)
         this.addChild(checkbox)

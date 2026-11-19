@@ -1,3 +1,4 @@
+import { uiText } from '../common/locale'
 import { Container, Graphics, Rectangle, Text } from 'pixi.js'
 import { Book, countNestedBlueprints } from '../core/Book'
 import { IBlueprintBookEntry } from '../types'
@@ -129,7 +130,7 @@ function buildRows(
             flatIndex.current += 1
             rows.push(
                 createBlueprintRow(
-                    entry.blueprint.label || `Blueprint #${index}`,
+                    entry.blueprint.label || `${uiText('Blueprint')} #${index}`,
                     firstIconName(entry.blueprint.icons),
                     x,
                     y,
@@ -141,7 +142,7 @@ function buildRows(
         } else if (entry.blueprint_book) {
             rows.push(
                 createStaticRow(
-                    entry.blueprint_book.label || 'Blueprint Book',
+                    entry.blueprint_book.label || uiText('Blueprint Book'),
                     x,
                     y,
                     firstIconName(entry.blueprint_book.icons) ?? 'blueprint-book'
@@ -152,7 +153,7 @@ function buildRows(
                 flatIndex.current += countNestedBlueprints(entry.blueprint_book.blueprints)
                 rows.push(
                     createStaticRow(
-                        'Nested further, not shown',
+                        uiText('Nested further, not shown'),
                         (depth + 1) * INDENT,
                         rows.length * ROW_HEIGHT
                     )
@@ -168,10 +169,12 @@ function buildRows(
                 )
             }
         } else if (entry.upgrade_planner || entry.deconstruction_planner) {
-            const label = entry.upgrade_planner ? 'Upgrade planner' : 'Deconstruction planner'
+            const label = entry.upgrade_planner
+                ? uiText('Upgrade planner')
+                : uiText('Deconstruction planner')
             rows.push(createStaticRow(label, x, y))
         } else {
-            rows.push(createStaticRow('Unknown entry', x, y))
+            rows.push(createStaticRow(uiText('Unknown entry'), x, y))
         }
     }
 }
@@ -188,7 +191,7 @@ export class BookDialog extends Dialog {
     private m_ContentHeight = 0
 
     public constructor(book: Book) {
-        super(WIDTH, HEIGHT, 'Blueprint Book')
+        super(WIDTH, HEIGHT, uiText('Blueprint Book'))
 
         this.m_Rows = new Container()
         const viewport = new Container()

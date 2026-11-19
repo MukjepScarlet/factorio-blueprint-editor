@@ -466,7 +466,17 @@ export class Entity extends EventEmitter<EntityEvents> {
         return this.m_rawEntity.orientation
     }
 
-    /** Rail layer (elevated) for rail signals on raised rails */
+    public get isTall(): boolean {
+        return (
+            this.entityData.tall === true ||
+            this.type.startsWith('elevated-') ||
+            this.type === 'rail-ramp' ||
+            this.type === 'rail-support' ||
+            this.railLayer === 'elevated'
+        )
+    }
+
+    /** Rail layer (elevated) for signals or rolling stock on raised rails. */
     public get railLayer(): string | undefined {
         return this.m_rawEntity.rail_layer
     }

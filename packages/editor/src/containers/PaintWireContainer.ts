@@ -58,14 +58,17 @@ export class PaintWireContainer extends PaintContainer {
     private updateCursorBox(): IEntityConnectionPoint | undefined {
         this.destroyCursorBox()
         const cursor_position = this.getGridPosition()
-        const entity = this.bpc.bp.entityPositionGrid.getEntityAtPosition(cursor_position)
+        const entity = this.bpc.bp.entityPositionGrid.getEntityAtPosition(cursor_position, e =>
+            this.bpc.isSelectableEntity(e)
+        )
         if (entity === undefined) return undefined
         const ec = EntityContainer.mappings.get(entity.entityNumber)
         if (ec === undefined) return undefined
 
         const cp = this.bpc.bp.entityPositionGrid.getConnectionPointAtPosition(
             cursor_position,
-            this.color
+            this.color,
+            entity
         )
 
         // The anchored end, if the wire already has one. It is always an entity, so

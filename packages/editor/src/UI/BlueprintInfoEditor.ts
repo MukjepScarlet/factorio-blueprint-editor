@@ -1,3 +1,4 @@
+import { uiText } from '../common/locale'
 import { FederatedPointerEvent } from 'pixi.js'
 import EventEmitter from 'eventemitter3'
 import G from '../common/globals'
@@ -46,7 +47,7 @@ class BlueprintIconSlot extends Slot<undefined> {
         e.stopPropagation()
         if (e.button === 0) {
             G.UI.createInventory(
-                'Select Icon',
+                uiText('Select Icon'),
                 acceptedSignalIcons(),
                 name => {
                     this.m_Blueprint.setIcon(this.m_Index, name)
@@ -85,11 +86,11 @@ export class BlueprintInfoEditor extends Dialog {
     private readonly m_Blueprint: Blueprint
 
     public constructor(blueprint: Blueprint) {
-        super(360, ALIGNMENT_Y + BlueprintAlignment.HEIGHT + 12, 'Blueprint Info')
+        super(360, ALIGNMENT_Y + BlueprintAlignment.HEIGHT + 12, uiText('Blueprint Info'))
 
         this.m_Blueprint = blueprint
 
-        this.addLabel(12, 46, 'Name:')
+        this.addLabel(12, 46, uiText('Name:'))
         const nameInput = new TextInput(G.app.renderer, 336, blueprint.name, 200)
         nameInput.position.set(12, 65)
         this.addChild(nameInput)
@@ -108,14 +109,14 @@ export class BlueprintInfoEditor extends Dialog {
             nameInput.text = this.m_Blueprint.name
         })
 
-        this.addLabel(12, 100, 'Icons:')
+        this.addLabel(12, 100, uiText('Icons:'))
         for (const [i, index] of ICON_INDICES.entries()) {
             const slot = new BlueprintIconSlot(blueprint, index)
             slot.position.set(12 + i * 44, 119)
             this.addChild(slot)
         }
 
-        this.addLabel(12, 169, 'Description:')
+        this.addLabel(12, 169, uiText('Description:'))
         const descriptionInput = new TextInput(
             G.app.renderer,
             336,

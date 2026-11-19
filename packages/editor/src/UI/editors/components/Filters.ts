@@ -1,3 +1,4 @@
+import { uiText } from '../../../common/locale'
 import { Text, Container, FederatedPointerEvent } from 'pixi.js'
 import EventEmitter from 'eventemitter3'
 import FD from '../../../core/factorioData'
@@ -290,7 +291,7 @@ export class Filters extends Container<Slot<number>> {
                         .map(filter => filter.name)
                 )
                 const inv = G.UI.createInventory(
-                    'Select Filter',
+                    uiText('Select Filter'),
                     this.m_Entity.acceptedFilters.filter(
                         name => this.m_Entity.type !== 'logistic-container' || !usedNames.has(name)
                     ),

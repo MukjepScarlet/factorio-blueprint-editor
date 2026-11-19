@@ -9,6 +9,11 @@ type Message = {
     scale?: number
     x?: number
     y?: number
+    tool?: string | null
+    hasClipboard?: boolean
+    highEntities?: boolean
+    index?: number
+    blob?: Blob
 }
 declare global {
     interface Window {
@@ -139,10 +144,148 @@ test('editing preserves sparse circuit IDs, quality and tile coordinates; unsupp
     mod.blueprint.entities[1].name = 'unknown-mod-chest'
     await transmit(page, 'load', { id: 'mod', blueprint: mod })
     expect((await reply(page, 'loaded', 'mod')).editable).toBe(false)
+    await transmit(page, 'tool', { tool: 'deconstruct' })
+    await page.mouse.click(view.x + 43.5 * view.scale, view.y + 18.5 * view.scale)
+    await page.keyboard.press('b')
+    await reply(page, 'open-library')
     await page.keyboard.press('Shift+n')
     await transmit(page, 'export', { id: 'protected' })
     expect((await reply(page, 'exported', 'protected')).blueprint).toEqual(mod)
 })
+test('site toolbar applies area tools to entities, wires and tiles, and exports a full PNG', async ({
+    page,
+    baseURL,
+}) => {
+    await open(page, baseURL, 'editor')
+    const fixture = structuredClone(source)
+    fixture.blueprint.entities.push({
+        entity_number: 1001,
+        name: 'transport-belt',
+        position: { x: 52.5, y: 18.5 },
+    })
+    await transmit(page, 'load', { id: 'tools', blueprint: fixture })
+    expect((await reply(page, 'loaded', 'tools')).editable).toBe(true)
+    const view = await viewport(page)
+    const pick = async (tool: string, from: [number, number], to = from) => {
+        await transmit(page, 'tool', { tool })
+        const child = page.frameLocator('iframe')
+        await expect(child.locator('.workspace-input')).toHaveAttribute('data-tool', tool)
+        await page.mouse.move(view.x + view.scale * from[0], view.y + view.scale * from[1])
+        await page.mouse.down()
+        await page.mouse.move(view.x + view.scale * to[0], view.y + view.scale * to[1], {
+            steps: 4,
+        })
+        await page.mouse.up()
+    }
+    const result = async (id: string) => {
+        await transmit(page, 'export', { id })
+        const blueprint = (await reply(page, 'exported', id)).blueprint?.blueprint
+        if (!blueprint) throw new Error('No exported blueprint')
+        return blueprint
+    }
+    await pick('copy', [43.3, 18.4], [46.7, 20.6])
+    await expect(page.frameLocator('iframe').locator('.workspace-input')).toHaveAttribute(
+        'data-tool',
+        'paste'
+    )
+    await page.mouse.click(view.x + view.scale * 49.5, view.y + view.scale * 21.5)
+    const pasted = await result('pasted')
+    expect(pasted.entities).toHaveLength(6)
+    expect(pasted.wires).toHaveLength(2)
+    expect(pasted.entities.filter(e => e.quality === 'uncommon')).toHaveLength(2)
+    expect(pasted.tiles).toHaveLength(2)
+    await transmit(page, 'tool', { tool: 'undo' })
+    expect(await result('undo')).toEqual(fixture.blueprint)
+    await transmit(page, 'tool', { tool: 'redo' })
+    expect(await result('redo')).toEqual(pasted)
+
+    await pick('blueprint', [43.3, 18.4], [46.7, 20.6])
+    const selection = (await reply(page, 'selection-blueprint')).blueprint?.blueprint
+    if (!selection) throw new Error('No selected blueprint')
+    expect(selection.entities.map(e => e.entity_number).sort((a, b) => a - b)).toEqual([17, 203])
+    expect(selection.wires).toHaveLength(1)
+    const [first, connectorA, last, connectorB] = selection.wires[0]
+    expect([first, last].sort((a, b) => a - b)).toEqual([17, 203])
+    expect([connectorA, connectorB]).toEqual([2, 2])
+    expect(selection.tiles).toEqual(fixture.blueprint.tiles)
+    await pick('cut', [43.5, 20.5])
+    expect((await result('cut')).tiles).toHaveLength(1)
+    await page.mouse.click(view.x + view.scale * 45.5, view.y + view.scale * 20.5)
+    expect((await result('tile-paste')).tiles).toContainEqual({
+        name: 'stone-path',
+        position: { x: 45, y: 20 },
+    })
+    await pick('deconstruct', [44.5, 21.5])
+    expect((await result('red')).entities.some(e => e.entity_number === 901)).toBe(false)
+    await pick('upgrade', [52.5, 18.5])
+    expect((await result('green')).entities.find(e => e.entity_number === 1001)?.name).toBe(
+        'fast-transport-belt'
+    )
+    await transmit(page, 'image', { id: 'png' })
+    await reply(page, 'image-result', 'png')
+    const png = await page.evaluate(async () => {
+        const blob = window.workspaceMessages.find(m => m.id === 'png')?.blob
+        if (!blob) throw new Error('No PNG returned')
+        const image = await createImageBitmap(blob)
+        return { type: blob.type, w: image.width, h: image.height, bytes: blob.size }
+    })
+    expect(png.type).toBe('image/png')
+    expect(png.bytes).toBeGreaterThan(100)
+    expect(png.w).toBeGreaterThan(png.h)
+    await transmit(page, 'zoom', { factor: 1.5 })
+    await transmit(page, 'image', { id: 'zoomPng' })
+    await reply(page, 'image-result', 'zoomPng')
+    expect(
+        await page.evaluate(async () => {
+            const a = await window.workspaceMessages.find(m => m.id === 'png')?.blob?.arrayBuffer()
+            const b = await window.workspaceMessages
+                .find(m => m.id === 'zoomPng')
+                ?.blob?.arrayBuffer()
+            if (!a || !b) throw new Error('Missing PNG export')
+            const actual = new Uint8Array(b)
+            return (
+                a.byteLength === b.byteLength && new Uint8Array(a).every((v, i) => v === actual[i])
+            )
+        })
+    ).toBe(true)
+})
+
+test('hidden elevated rails leave buildings underneath selectable and number keys reach the site toolbar', async ({
+    page,
+    baseURL,
+}) => {
+    await open(page, baseURL, 'editor')
+    const blueprint = {
+        item: 'blueprint',
+        version: source.blueprint.version,
+        entities: [
+            { entity_number: 1, name: 'iron-chest', position: { x: 0.5, y: 0.5 } },
+            { entity_number: 2, name: 'elevated-straight-rail', position: { x: 1, y: 1 } },
+        ],
+    }
+    await transmit(page, 'load', { id: 'raised', blueprint: { blueprint } })
+    expect((await reply(page, 'loaded', 'raised')).editable).toBe(true)
+    const view = await viewport(page)
+    await transmit(page, 'tool', { tool: 'toggle-height' })
+    await page.waitForFunction(() =>
+        window.workspaceMessages.some(m => m.type === 'tool-state' && m.highEntities === false)
+    )
+    await transmit(page, 'tool', { tool: 'deconstruct' })
+    await expect(page.frameLocator('iframe').locator('.workspace-input')).toHaveAttribute(
+        'data-tool',
+        'deconstruct'
+    )
+    await page.mouse.click(view.x + 0.5 * view.scale, view.y + 0.5 * view.scale)
+    await transmit(page, 'export', { id: 'ground' })
+    expect(
+        (await reply(page, 'exported', 'ground')).blueprint?.blueprint.entities.map(
+            e => e.entity_number
+        )
+    ).toEqual([2])
+    await page.keyboard.press('1')
+    expect((await reply(page, 'quick-slot')).index).toBe(0)
+})
+
 test('a cold texture is painted before the host reports the preview loaded', async ({
     page,
     baseURL,

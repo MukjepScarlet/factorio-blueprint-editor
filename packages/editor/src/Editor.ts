@@ -11,6 +11,7 @@ import { Application, Container, TextureSource, setBasisTranscoderPath, Assets }
 import basisTranscoderJS from './basis/transcoder.1.16.4.js?url'
 import basisTranscoderWASM from './basis/transcoder.1.16.4.wasm?url'
 import { loadData } from './core/factorioData'
+import { fetchGameData } from './common/locale'
 import G, { Logger, QuickActions } from './common/globals'
 import { Blueprint, oilOutpostSettings, IOilOutpostSettings } from './core/Blueprint'
 import { BlueprintContainer, EditorMode, GridPattern } from './containers/BlueprintContainer'
@@ -20,6 +21,7 @@ import { UIContainer } from './UI/UIContainer'
 import { Dialog } from './UI/controls/Dialog'
 import { ActionRegistry, MouseButton } from './actions'
 import { IPoint } from './types'
+import { WorkspaceTools } from './core/workspaceTools'
 import type { BillOfMaterials } from './core/billOfMaterials'
 import type { DrawnMaterialSlot } from './UI/BillOfMaterialsDialog'
 
@@ -97,6 +99,20 @@ const noopQuickActions: QuickActions = {
 }
 
 export class Editor {
+    public readonly workspaceTools = new WorkspaceTools()
+
+    public useWorkspaceHUD(): void {
+        G.UI.useWorkspaceHUD()
+    }
+
+    public setTallVisibility(visible: boolean): void {
+        G.BPC.setTallVisibility(visible)
+    }
+
+    public undoWorkspace(redo: boolean): void {
+        if (redo) G.bp.history.redo()
+        else G.bp.history.undo()
+    }
     public async init(canvas: HTMLCanvasElement, options: EditorInitOptions): Promise<void> {
         setBasisTranscoderPath({ jsUrl: basisTranscoderJS, wasmUrl: basisTranscoderWASM })
 
@@ -112,9 +128,7 @@ export class Editor {
         const app = new Application()
 
         await Promise.all([
-            fetch('./data/data.json')
-                .then(res => res.text())
-                .then(modules => loadData(modules)),
+            fetchGameData().then(modules => loadData(modules)),
             app.init({
                 canvas,
                 preference: 'webgpu',
@@ -168,8 +182,8 @@ export class Editor {
         G.BPC.zoomAt(factor, x, y)
     }
 
-    public fitWorkspace(): void {
-        G.BPC.centerViewport(0.05)
+    public fitWorkspace(withHUD = false): void {
+        G.BPC.centerViewport(0.05, withHUD ? { top: 66, bottom: 96 } : undefined)
     }
 
     public showWorkspaceLayers(entities: boolean, tiles: boolean): void {
@@ -578,8 +592,8 @@ export class Editor {
     }
 
     /** `resolution` defaults to `pictureResolution`. */
-    public getPicture(resolution?: number): Promise<Blob> {
-        return G.BPC.getPicture(resolution)
+    public getPicture(resolution?: number, blueprintOnly = false): Promise<Blob> {
+        return G.BPC.getPicture(resolution, blueprintOnly)
     }
 
     public haveBlueprint(): boolean {

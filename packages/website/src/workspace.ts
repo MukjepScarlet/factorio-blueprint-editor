@@ -8,10 +8,14 @@ import {
     packBlueprintJson,
     unpackBlueprintString,
     waitForBlueprintTextures,
+    settleRequestedTextures,
+    editorLanguage,
+    type AreaTool,
 } from '@fbe/editor'
 import './workspace.css'
 
 const channel = 'factorio-workspace'
+const text = (en: string, zh: string): string => (editorLanguage() === 'en' ? en : zh)
 type Wrapped = { blueprint: ReturnType<Blueprint['serialize']> }
 type Fields = Record<string, unknown>
 type Position = { x: number; y: number }
@@ -73,6 +77,7 @@ function snapshot(bp: Blueprint): Wrapped['blueprint'] {
 }
 
 function explainWarning(warning: string): string {
+    if (editorLanguage() === 'en') return warning
     if (warning.startsWith('Blueprint had validation warnings'))
         return '蓝图中有编辑器尚未识别的字段，当前显示为只读。'
     const names = warning.match(/^Skipped (\d+) unknown (entit(?:y|ies)|tiles?): (.*)$/)
@@ -103,18 +108,29 @@ export class Workspace {
     private entities = true
     private tiles = true
     private queue = Promise.resolve()
+    private tool: AreaTool | 'paste' | null = null
+    private highEntities = true
+    private selectionBox = document.createElement('div')
+    private drag?: { point: Position; id: number }
+    private readonly editingPage: boolean
+    private readonly fullScreenHUD: boolean
 
     private constructor(
         private editor: Editor,
         mode: 'viewer' | 'editor'
     ) {
         this.viewer = mode === 'viewer' || !!isMobile.any
+        this.editingPage = mode === 'editor'
+        this.fullScreenHUD =
+            this.editingPage && new URLSearchParams(location.search).get('shell') === 'foundry'
         document.documentElement.classList.add('workspace', 'workspace-readonly')
         this.input = document.createElement('div')
         this.input.className = 'workspace-input'
         this.input.tabIndex = 0
-        this.input.setAttribute('aria-label', '只读蓝图预览')
+        this.input.setAttribute('aria-label', text('Blueprint canvas', '蓝图画布'))
         document.body.append(this.input)
+        this.selectionBox.className = 'workspace-marquee'
+        this.input.append(this.selectionBox)
         this.bindGestures()
         // BlueprintContainer, settings, paste and customizable editor hotkeys
         // all have their own event handlers. The viewer receives only camera
@@ -125,6 +141,51 @@ export class Workspace {
                 event.preventDefault()
             }
         }
+        window.addEventListener(
+            'keydown',
+            e => {
+                if (
+                    !this.editingPage ||
+                    !this.loadModel ||
+                    this.editor.openDialogCount ||
+                    e.target instanceof HTMLInputElement ||
+                    e.target instanceof HTMLTextAreaElement
+                )
+                    return
+                const mod = e.ctrlKey || e.metaKey
+                const plain = !mod && !e.shiftKey && !e.altKey
+                if (plain && e.code === 'KeyB') {
+                    e.preventDefault()
+                    e.stopImmediatePropagation()
+                    send('open-library')
+                    return
+                }
+                if (this.readOnly) return
+                if (plain && /^Digit[0-9]$/.test(e.code)) {
+                    e.preventDefault()
+                    e.stopImmediatePropagation()
+                    send('quick-slot', { index: (Number(e.code.slice(-1)) + 9) % 10 })
+                    return
+                }
+                const command =
+                    mod && !e.shiftKey && !e.altKey
+                        ? ({ KeyC: 'copy', KeyX: 'cut', KeyV: 'paste' } as Record<string, string>)[
+                              e.code
+                          ]
+                        : e.code === 'Escape' && this.tool
+                          ? 'cancel'
+                          : undefined
+                if (!command) return
+                e.preventDefault()
+                e.stopImmediatePropagation()
+                try {
+                    this.useTool(command)
+                } catch (error) {
+                    this.toolState(String(error))
+                }
+            },
+            true
+        )
         for (const type of ['keydown', 'keyup', 'paste', 'cut', 'drop', 'beforeinput']) {
             window.addEventListener(type, guard, true)
         }
@@ -132,6 +193,7 @@ export class Workspace {
 
     ready(loadModel: (value: Blueprint) => Promise<void>): void {
         this.loadModel = loadModel
+        this.editor.useWorkspaceHUD()
         this.editor.setWorkspaceReadOnly(true)
         window.addEventListener('message', event => {
             const m = event.data
@@ -155,6 +217,20 @@ export class Workspace {
                         case 'export':
                             send('exported', { id: m.id, blueprint: this.value() })
                             break
+                        case 'tool':
+                            if (typeof m.tool === 'string') this.useTool(m.tool, m.item)
+                            break
+                        case 'image': {
+                            if (!this.model || this.model.isEmpty())
+                                throw new Error(
+                                    text('This blueprint is empty.', '蓝图中没有可导出的图像。')
+                                )
+                            await settleRequestedTextures()
+                            this.editor.workspaceTools.clearPreview()
+                            const blob = await this.editor.getPicture(undefined, true)
+                            send('image-result', { id: m.id, blob })
+                            break
+                        }
                         case 'zoom':
                             if (
                                 typeof m.factor === 'number' &&
@@ -165,7 +241,7 @@ export class Workspace {
                             }
                             break
                         case 'fit':
-                            this.editor.fitWorkspace()
+                            this.editor.fitWorkspace(this.fullScreenHUD)
                             this.fitScale = this.editor.workspaceViewport.scale
                             break
                         case 'layers':
@@ -201,15 +277,27 @@ export class Workspace {
 
     private async load(value: unknown, replacing = false): Promise<string[]> {
         if (!object(value) || !object(value.blueprint) || !this.loadModel) {
-            throw new Error('请选择蓝图簿中的一张蓝图。')
+            throw new Error(text('Choose a blueprint in this book.', '请选择蓝图簿中的一张蓝图。'))
         }
         const original = value as Wrapped
         const model = decodeBlueprintObject(original)
-        if (model instanceof Book) throw new Error('请选择蓝图簿中的一张蓝图。')
+        if (model instanceof Book)
+            throw new Error(text('Choose a blueprint in this book.', '请选择蓝图簿中的一张蓝图。'))
         const warnings = getAndClearLoadWarnings().map(explainWarning)
-        if (model.skippedWires) warnings.push('部分接线无法呈现，已保护原始蓝图。')
+        if (model.skippedWires)
+            warnings.push(
+                text(
+                    'Some wires cannot be displayed. The original blueprint is protected.',
+                    '部分接线无法呈现，已保护原始蓝图。'
+                )
+            )
         if (replacing && warnings.length)
-            throw new Error('新蓝图包含未支持的内容，已保留当前蓝图。')
+            throw new Error(
+                text(
+                    'Unsupported content in the new blueprint. The current blueprint was kept.',
+                    '新蓝图包含未支持的内容，已保留当前蓝图。'
+                )
+            )
         const previousReadOnly = this.readOnly
         this.readOnly = true
         this.editor.setWorkspaceReadOnly(true)
@@ -218,10 +306,15 @@ export class Workspace {
         try {
             const missing = await waitForBlueprintTextures(async () => {
                 await display(model)
-                this.editor.fitWorkspace()
+                this.editor.fitWorkspace(this.fullScreenHUD)
             })
             if (missing.length)
-                warnings.push(`有 ${missing.length} 张游戏贴图未能加载，请刷新后重试。`)
+                warnings.push(
+                    text(
+                        `${missing.length} textures failed to load. Refresh to retry.`,
+                        `有 ${missing.length} 张游戏贴图未能加载，请刷新后重试。`
+                    )
+                )
         } catch (error) {
             this.readOnly = previousReadOnly
             this.editor.setWorkspaceReadOnly(this.readOnly)
@@ -235,6 +328,8 @@ export class Workspace {
         this.baseline = this.readOnly ? undefined : snapshot(model)
         this.editor.setWorkspaceReadOnly(this.readOnly)
         this.editor.showWorkspaceLayers(this.entities, this.tiles)
+        this.editor.setTallVisibility(this.highEntities)
+        this.setTool(null)
         document.documentElement.classList.toggle('workspace-readonly', this.readOnly)
         this.fitScale = this.editor.workspaceViewport.scale
         this.previousView = ''
@@ -245,7 +340,8 @@ export class Workspace {
     }
 
     private value(): Wrapped {
-        if (!this.original || !this.model) throw new Error('蓝图仍在加载。')
+        if (!this.original || !this.model)
+            throw new Error(text('The blueprint is still loading.', '蓝图仍在加载。'))
         if (this.readOnly || !this.baseline) return this.original
         const next = snapshot(this.model)
         if (JSON.stringify(this.baseline) === JSON.stringify(next)) return this.original
@@ -276,7 +372,12 @@ export class Workspace {
         const previousId = this.loadId
         const raw = (source ?? (await navigator.clipboard.readText())).trim()
         if (!raw.startsWith('0') && !raw.startsWith('{')) {
-            throw new Error('请输入蓝图串或 JSON。网站链接通过本站导入页打开。')
+            throw new Error(
+                text(
+                    'Enter a blueprint string or JSON. Open website links from the import page.',
+                    '请输入蓝图串或 JSON。网站链接通过本站导入页打开。'
+                )
+            )
         }
         const value = raw.startsWith('{') ? JSON.parse(raw) : await unpackBlueprintString(raw)
         const task = this.queue.then(async () => {
@@ -293,11 +394,143 @@ export class Workspace {
         return task
     }
 
+    private toolState(message?: string): void {
+        send('tool-state', {
+            tool: this.tool,
+            hasClipboard: this.editor.workspaceTools.hasClipboard,
+            highEntities: this.highEntities,
+            message,
+        })
+    }
+
+    private setTool(tool: AreaTool | 'paste' | null, message?: string): void {
+        this.tool = tool
+        this.drag = undefined
+        this.selectionBox.hidden = true
+        this.editor.workspaceTools.clearPreview()
+        document.documentElement.classList.toggle('workspace-selecting', !!tool)
+        this.input.dataset.tool = tool ?? ''
+        this.toolState(message)
+    }
+
+    private useTool(command: string, item?: unknown): void {
+        if (!this.model || this.readOnly) {
+            this.toolState(text('This blueprint is read-only.', '这份蓝图以只读方式打开。'))
+            return
+        }
+        const actions = this.editor.workspaceTools
+        actions.clearCursor()
+        switch (command) {
+            case 'copy':
+            case 'cut':
+            case 'blueprint':
+            case 'upgrade':
+            case 'deconstruct':
+                this.setTool(
+                    command,
+                    text('Drag over the area to select it.', '在画布上拖动框选范围。')
+                )
+                break
+            case 'paste':
+                if (actions.hasClipboard)
+                    this.setTool(
+                        'paste',
+                        text('Click to place. Press Esc to finish.', '单击放置，按 Esc 结束。')
+                    )
+                else this.setTool(null, text('Copy a selection first.', '请先复制一块区域。'))
+                break
+            case 'toggle-height':
+                this.highEntities = !this.highEntities
+                this.editor.setTallVisibility(this.highEntities)
+                this.setTool(null)
+                break
+            case 'undo':
+            case 'redo':
+                this.editor.undoWorkspace(command === 'redo')
+                this.setTool(null)
+                break
+            case 'inventory':
+                this.setTool(null)
+                actions.inventory()
+                break
+            case 'place':
+                this.setTool(null)
+                if (typeof item === 'string' && item) actions.chooseItem(item)
+                break
+            case 'cancel':
+                this.setTool(null)
+                break
+            default:
+                return
+        }
+        if (this.tool) this.input.focus({ preventScroll: true })
+        else document.querySelector<HTMLCanvasElement>('#editor')?.focus({ preventScroll: true })
+    }
+
+    private world(point: Position): Position {
+        const v = this.editor.workspaceViewport
+        return { x: (point.x - v.x) / v.scale, y: (point.y - v.y) / v.scale }
+    }
+
+    private updateMarquee(from: Position, to: Position): void {
+        const style = this.selectionBox.style
+        style.left = Math.min(from.x, to.x) + 'px'
+        style.top = Math.min(from.y, to.y) + 'px'
+        style.width = Math.max(2, Math.abs(to.x - from.x)) + 'px'
+        style.height = Math.max(2, Math.abs(to.y - from.y)) + 'px'
+        this.selectionBox.hidden = false
+    }
+
+    private finishTool(from: Position, to: Position): void {
+        const tool = this.tool
+        if (!tool || this.readOnly) return
+        try {
+            if (tool === 'paste') {
+                const placed = this.editor.workspaceTools.paste(this.world(to))
+                this.toolState(
+                    placed
+                        ? undefined
+                        : text(
+                              'The selection overlaps another building.',
+                              '这里已有建筑，无法粘贴。'
+                          )
+                )
+                return
+            }
+            const result = this.editor.workspaceTools.select(
+                tool,
+                this.world(from),
+                this.world(to),
+                this.value().blueprint
+            )
+            if (!result.count) {
+                this.toolState(
+                    tool === 'upgrade'
+                        ? text('No upgradeable buildings here.', '此范围内没有可升级的建筑。')
+                        : text('This area is empty.', '此范围内没有可操作的对象。')
+                )
+                return
+            }
+            if (tool === 'blueprint' && result.blueprint)
+                send('selection-blueprint', { blueprint: { blueprint: result.blueprint } })
+            if (tool === 'cut' || tool === 'copy') {
+                this.setTool('paste', text('Click to paste the selection.', '单击画布粘贴选区。'))
+                this.editor.workspaceTools.previewPaste(this.world(to))
+            } else this.setTool(null)
+        } catch (error) {
+            this.toolState(error instanceof Error ? error.message : String(error))
+        }
+    }
+
     private bindGestures(): void {
         const points = new Map<number, Position>()
         let start: Position | undefined
         let tap = false
         const input = this.input
+        input.addEventListener('contextmenu', event => {
+            event.preventDefault()
+            if (this.tool) this.setTool(null)
+        })
         input.addEventListener(
             'wheel',
             e => {
@@ -309,6 +542,13 @@ export class Workspace {
             { passive: false }
         )
         input.addEventListener('pointerdown', e => {
+            if (this.tool && e.button === 0) {
+                e.preventDefault()
+                input.setPointerCapture(e.pointerId)
+                this.drag = { point: { x: e.clientX, y: e.clientY }, id: e.pointerId }
+                if (this.tool !== 'paste') this.updateMarquee(this.drag.point, this.drag.point)
+                return
+            }
             if (e.button !== 0 && e.button !== 1) return
             input.setPointerCapture(e.pointerId)
             const p = { x: e.clientX, y: e.clientY }
@@ -317,6 +557,13 @@ export class Workspace {
             start = p
         })
         input.addEventListener('pointermove', e => {
+            if (this.tool === 'paste')
+                this.editor.workspaceTools.previewPaste(this.world({ x: e.clientX, y: e.clientY }))
+            if (this.drag?.id === e.pointerId) {
+                if (this.tool !== 'paste')
+                    this.updateMarquee(this.drag.point, { x: e.clientX, y: e.clientY })
+                return
+            }
             const previous = points.get(e.pointerId)
             if (!previous || !this.model) return
             const p = { x: e.clientX, y: e.clientY }
@@ -339,6 +586,13 @@ export class Workspace {
             }
         })
         input.addEventListener('pointerup', e => {
+            if (this.drag?.id === e.pointerId) {
+                const from = this.drag.point
+                this.drag = undefined
+                this.selectionBox.hidden = true
+                this.finishTool(from, { x: e.clientX, y: e.clientY })
+                return
+            }
             if (tap && points.has(e.pointerId) && this.model) {
                 const view = this.editor.workspaceViewport
                 send('point', {
@@ -351,6 +605,10 @@ export class Workspace {
         })
         for (const type of ['pointercancel', 'lostpointercapture'] as const) {
             input.addEventListener(type, e => {
+                if (this.drag?.id === e.pointerId) {
+                    this.drag = undefined
+                    this.selectionBox.hidden = true
+                }
                 tap = false
                 points.delete(e.pointerId)
             })

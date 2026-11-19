@@ -1,3 +1,4 @@
+import { uiText } from '../../common/locale'
 import { Entity } from '../../core/Entity'
 import { Checkbox } from '../controls/Checkbox'
 import { Enable } from '../controls/Enable'
@@ -14,7 +15,7 @@ export class SplitterEditor extends Editor {
         const output = this.m_Entity.splitterOutputPriority
 
         // Add Input Priority
-        const inputLeft = new Enable(input === 'left', 'Left')
+        const inputLeft = new Enable(input === 'left', uiText('Left'))
         inputLeft.position.set(280, 52)
         this.addChild(inputLeft)
 
@@ -22,16 +23,16 @@ export class SplitterEditor extends Editor {
         inputSwitch.position.set(316, 52)
         this.addChild(inputSwitch)
 
-        const inputRight = new Enable(input === 'right', 'Right')
+        const inputRight = new Enable(input === 'right', uiText('Right'))
         inputRight.position.set(364, 52)
         this.addChild(inputRight)
 
-        const inputCheckbox = new Checkbox(input !== undefined, 'Input priority:')
+        const inputCheckbox = new Checkbox(input !== undefined, uiText('Input priority:'))
         inputCheckbox.position.set(136, 52)
         this.addChild(inputCheckbox)
 
         // Add Output Priority
-        const outputLeft = new Enable(output === 'left', 'Left')
+        const outputLeft = new Enable(output === 'left', uiText('Left'))
         outputLeft.position.set(280, 88)
         this.addChild(outputLeft)
 
@@ -39,16 +40,16 @@ export class SplitterEditor extends Editor {
         outputSwitch.position.set(316, 88)
         this.addChild(outputSwitch)
 
-        const outputRight = new Enable(output === 'right', 'Right')
+        const outputRight = new Enable(output === 'right', uiText('Right'))
         outputRight.position.set(364, 88)
         this.addChild(outputRight)
 
-        const outputCheckbox = new Checkbox(output !== undefined, 'Output priority:')
+        const outputCheckbox = new Checkbox(output !== undefined, uiText('Output priority:'))
         outputCheckbox.position.set(136, 88)
         this.addChild(outputCheckbox)
 
         // Add Filters
-        this.addLabel(412, 88, 'Filter:', styles.controls.checkbox)
+        this.addLabel(412, 88, uiText('Filter:'), styles.controls.checkbox)
         const filter = this.addFilters(456, 80)
         filter.position.set(456, 76)
 

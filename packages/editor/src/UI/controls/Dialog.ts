@@ -1,3 +1,4 @@
+import { uiText } from '../../common/locale'
 import { Container, Text } from 'pixi.js'
 import G from '../../common/globals'
 import { colors, styles } from '../style'
@@ -280,7 +281,12 @@ export abstract class Dialog extends Panel {
      * @param style - Style of label
      * @returns Reference to Text for further usage
      */
-    protected addLabel(x = 140, y = 56, text = 'Recipe:', style = styles.dialog.label): Text {
+    protected addLabel(
+        x = 140,
+        y = 56,
+        text = uiText('Recipe:'),
+        style = styles.dialog.label
+    ): Text {
         const label = new Text({ text, style })
         label.position.set(x, y)
         this.addChild(label)

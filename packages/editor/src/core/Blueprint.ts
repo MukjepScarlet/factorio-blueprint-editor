@@ -169,7 +169,7 @@ class Blueprint extends EventEmitter<BlueprintEvents> {
 
     // unused blueprint properties
     private readonly parameters?: unknown[]
-    private readonly stockConnections?: unknown[]
+    private readonly stockStore: { connections?: unknown[] } = {}
     /*
         Boxed, unlike its neighbours, because it is the one of them that changes:
         `setSchedule` rewrites it when a locomotive is pasted onto (issue #115),
@@ -515,7 +515,7 @@ class Blueprint extends EventEmitter<BlueprintEvents> {
 
             this.description = data.description
             this.parameters = data.parameters
-            this.stockConnections = data.stock_connections
+            this.stockStore.connections = data.stock_connections
             this.scheduleStore.schedules = data.schedules
             this.snapToGridStore.snapToGrid = data['snap-to-grid']
             this.absoluteSnappingStore.absoluteSnapping = data['absolute-snapping']
@@ -742,6 +742,16 @@ class Blueprint extends EventEmitter<BlueprintEvents> {
                 'Change blueprint icon'
             )
             .onDone(() => this.emit('icon', index))
+            .commit()
+    }
+
+    public get stockConnections(): unknown[] | undefined {
+        return this.stockStore.connections
+    }
+
+    public setStockConnections(connections: unknown[]): void {
+        this.history
+            .updateValue(this.stockStore, 'connections', connections, 'Connect rolling stock')
             .commit()
     }
 

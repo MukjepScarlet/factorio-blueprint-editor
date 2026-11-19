@@ -2,6 +2,33 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
+        <script>
+            const editorQuery = new URLSearchParams(location.search)
+            if (
+                window.parent === window &&
+                ['/fbe/', '/fbe/index.html'].includes(location.pathname)
+            ) {
+                document.documentElement.classList.add('workspace')
+                editorQuery.delete('embed')
+                editorQuery.delete('shell')
+                location.replace(
+                    '/editor.html' + (editorQuery.size ? '?' + editorQuery : '') + location.hash
+                )
+            } else if (
+                window.parent !== window &&
+                ['viewer', 'editor'].includes(editorQuery.get('embed'))
+            ) {
+                document.documentElement.classList.add('workspace')
+            }
+        </script>
+        <style>
+            .workspace #loadingScreen,
+            .workspace #corner-panel,
+            .workspace #buttons,
+            .workspace #info-panel {
+                display: none !important;
+            }
+        </style>
         <meta
             name="viewport"
             content="initial-scale=1, maximum-scale=1, user-scalable=no, minimum-scale=1, width=device-width, height=device-height"

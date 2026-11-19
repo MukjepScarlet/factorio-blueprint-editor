@@ -1,3 +1,4 @@
+import { uiText } from '../../common/locale'
 import { Text } from 'pixi.js'
 import { Entity } from '../../core/Entity'
 import { styles } from '../style'
@@ -64,7 +65,7 @@ export class ChestEditor extends Editor {
         let yOffset = 45
 
         // Add Filters
-        this.addLabel(140, 56, `Filter${this.m_Entity.filterSlots === 1 ? '' : 's'}:`)
+        this.addLabel(140, 56, uiText(this.m_Entity.filterSlots === 1 ? 'Filter:' : 'Filters:'))
         const filters = this.addFilters(ChestEditor.FILTERS_X, yOffset, this.m_Amount, columns)
         yOffset += filterAreaHeight
 
@@ -75,7 +76,7 @@ export class ChestEditor extends Editor {
         if (entity.name === 'requester-chest') {
             const checkbox = new Checkbox(
                 this.m_Entity.requestFromBufferChest,
-                'Request from buffer chests'
+                uiText('Request from buffer chests')
             )
             yOffset += 6
             checkbox.position.set(208, yOffset)
@@ -90,7 +91,7 @@ export class ChestEditor extends Editor {
         }
 
         // Add Label
-        const label = new Text({ text: 'Count:', style: styles.dialog.label })
+        const label = new Text({ text: uiText('Count:'), style: styles.dialog.label })
         label.position.set(140, yOffset + 8)
         label.visible = false
         this.addChild(label)

@@ -10,7 +10,7 @@ node tools/prepare-local-data.mjs --factorio-dir 'D:\LenovoSoftstore\Install\Ste
 npm run build:local
 ```
 
-将 `packages/website/dist` 挂载在网站的 `/fbe/`。详情页使用 `/fbe/?embed=viewer`，在线编辑使用 `/fbe/?embed=editor`。宿主页通过同源消息加载当前子蓝图和接收修改，可以保留原蓝图簿中的层级、插槽和规划器。
+将 `packages/website/dist` 挂载在网站的 `/fbe/`。本站全屏编辑页位于 `/editor.html`。详情页使用 `/fbe/?embed=viewer`，自定义编辑界面使用 `/fbe/?embed=editor&shell=foundry`。两种模式都支持 `lang=zh-CN` 和 `lang=en`，建筑、配方和物品名取自对应语言的本机游戏数据。宿主页通过同源消息加载和保存当前子蓝图，并管理蓝图簿、快捷栏及 PNG 下载。
 
 ## 上游项目
 

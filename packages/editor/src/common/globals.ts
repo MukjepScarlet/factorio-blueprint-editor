@@ -140,6 +140,11 @@ function getBT(path: string): Promise<Texture> {
 // blueprint have actually replaced their transparent placeholder frames.
 let watchedTextures: Map<string, Promise<Texture>> | undefined
 
+/** All loads initiated by edits already queued their frame updates on these promises. */
+export async function settleRequestedTextures(): Promise<void> {
+    await Promise.allSettled(started.values())
+}
+
 export async function waitForBlueprintTextures(render: () => Promise<void>): Promise<string[]> {
     const watched = new Map<string, Promise<Texture>>()
     watchedTextures = watched

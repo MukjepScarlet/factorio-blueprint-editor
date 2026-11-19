@@ -1,3 +1,4 @@
+import { uiText } from '../common/locale'
 import { Container, Graphics, Rectangle, Text } from 'pixi.js'
 import FD, { localisedName, recipeIngredients, recipeResults } from '../core/factorioData'
 import F from './controls/functions'
@@ -105,7 +106,7 @@ export class InventoryDialog extends Dialog {
     }
 
     public constructor(
-        title = 'Inventory',
+        title = uiText('Inventory'),
         itemsFilter: string[] | undefined,
         // Not optional: picking an item is the whole point of the dialog, and all
         // five call sites pass one. Optional only made the invocation below a
@@ -116,7 +117,7 @@ export class InventoryDialog extends Dialog {
         // show as a permanently empty bar.
         showRecipePanel = true
     ) {
-        super(InventoryDialog.computeWidth(itemsFilter), 442, title)
+        super(InventoryDialog.computeWidth(itemsFilter), 442, uiText(title))
 
         this.m_ShowRecipePanel = showRecipePanel
 
@@ -345,7 +346,7 @@ export class InventoryDialog extends Dialog {
 
         const item = FD.items[recipeName]
         if (item && item.subgroup === 'creative') {
-            this.m_RecipeLabel.text = `[CREATIVE] - ${localisedName(item)}`
+            this.m_RecipeLabel.text = `[${uiText('CREATIVE')}] - ${localisedName(item)}`
         }
 
         const recipe = FD.recipes[recipeName]

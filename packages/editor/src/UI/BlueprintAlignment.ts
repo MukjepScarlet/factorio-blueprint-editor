@@ -1,3 +1,4 @@
+import { uiText } from '../common/locale'
 import { Container, Text } from 'pixi.js'
 import EventEmitter from 'eventemitter3'
 import G from '../common/globals'
@@ -216,17 +217,20 @@ export class BlueprintAlignment extends Container {
         this.m_LastSize = size
         const position = blueprint.positionRelativeToGrid ?? { x: 0, y: 0 }
 
-        this.m_SnapCheckbox = new Checkbox(blueprint.snapToGrid !== undefined, 'Snap to grid')
+        this.m_SnapCheckbox = new Checkbox(
+            blueprint.snapToGrid !== undefined,
+            uiText('Snap to grid')
+        )
         this.m_SnapCheckbox.position.set(0, 0)
         this.addChild(this.m_SnapCheckbox)
 
-        this.addChild(makeLabel('Grid size', 0, ROW_HEIGHT + 8))
-        this.addChild(makeFieldLabel('Width:', COL1_X, ROW_HEIGHT + 8))
+        this.addChild(makeLabel(uiText('Grid size'), 0, ROW_HEIGHT + 8))
+        this.addChild(makeFieldLabel(uiText('Width:'), COL1_X, ROW_HEIGHT + 8))
         this.m_WidthInput = new TextInput(G.app.renderer, FIELD_WIDTH, `${size.x}`, 4, true)
         this.m_WidthInput.position.set(COL1_X, ROW_HEIGHT + 4)
         this.addChild(this.m_WidthInput)
 
-        this.addChild(makeFieldLabel('Height:', COL2_X, ROW_HEIGHT + 8))
+        this.addChild(makeFieldLabel(uiText('Height:'), COL2_X, ROW_HEIGHT + 8))
         this.m_HeightInput = new TextInput(G.app.renderer, FIELD_WIDTH, `${size.y}`, 4, true)
         this.m_HeightInput.position.set(COL2_X, ROW_HEIGHT + 4)
         this.addChild(this.m_HeightInput)
@@ -244,7 +248,7 @@ export class BlueprintAlignment extends Container {
             than resetting - `commitGridPosition` below solves for whatever
             `gridPositionOffset` reproduces the typed target.
         */
-        this.addChild(makeLabel('Grid position', 0, ROW_HEIGHT * 2 + 8))
+        this.addChild(makeLabel(uiText('Grid position'), 0, ROW_HEIGHT * 2 + 8))
 
         const gridPosition = blueprint.getGridPositionDisplay()
 
@@ -276,7 +280,7 @@ export class BlueprintAlignment extends Container {
         // above) - RadioButton draws its label at its own local y=0, so
         // without this the "Absolute" text sat 8px above the X:/Y: label
         // sharing its row, not level with it.
-        this.m_AbsoluteRadio = new RadioButton(blueprint.absoluteSnapping, 'Absolute')
+        this.m_AbsoluteRadio = new RadioButton(blueprint.absoluteSnapping, uiText('Absolute'))
         this.m_AbsoluteRadio.position.set(0, ROW_HEIGHT * 3 + 8)
         this.addChild(this.m_AbsoluteRadio)
 
@@ -301,7 +305,7 @@ export class BlueprintAlignment extends Container {
         // Same +8 as Absolute above, for the same reason - kept even though
         // this row has no field label or X/Y of its own, so both radios sit
         // at the same relative height within their row.
-        this.m_RelativeRadio = new RadioButton(!blueprint.absoluteSnapping, 'Relative')
+        this.m_RelativeRadio = new RadioButton(!blueprint.absoluteSnapping, uiText('Relative'))
         this.m_RelativeRadio.position.set(0, ROW_HEIGHT * 4 + 8)
         this.addChild(this.m_RelativeRadio)
 
@@ -314,7 +318,7 @@ export class BlueprintAlignment extends Container {
             // which otherwise left one undo re-enabling the grid with
             // absolute-snapping back to false, a state the user never chose
             // (#243 review).
-            this.m_Blueprint.history.startTransaction('Toggle snap to grid')
+            this.m_Blueprint.history.startTransaction(uiText('Toggle snap to grid'))
             if (this.m_SnapCheckbox.checked) {
                 this.m_Blueprint.snapToGrid = {
                     // parseGridSize, not parseGridValue - Width/Height show

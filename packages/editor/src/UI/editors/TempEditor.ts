@@ -1,3 +1,4 @@
+import { uiText } from '../../common/locale'
 import { Entity } from '../../core/Entity'
 import { Editor } from './Editor'
 import { Modules } from './components/Modules'
@@ -18,12 +19,12 @@ export class TempEditor extends Editor {
         super(402, Math.max(171, 45 + recipeHeight + moduleRows * 38 + 12), entity)
 
         if (hasRecipe) {
-            this.addLabel(140, 56, 'Recipe:')
+            this.addLabel(140, 56, uiText('Recipe:'))
             this.addRecipe(208, 45)
         }
 
         if (entity.moduleSlots !== 0) {
-            this.addLabel(140, 56 + recipeHeight, 'Modules:')
+            this.addLabel(140, 56 + recipeHeight, uiText('Modules:'))
             this.addModules(208, 45 + recipeHeight)
         }
     }

@@ -1,3 +1,4 @@
+import { uiText } from '../../common/locale'
 import { Container, Text } from 'pixi.js'
 import { Entity } from '../../core/Entity'
 import { ICondition } from '../../types'
@@ -92,7 +93,7 @@ export class DisplayPanelEditor extends Editor {
 
         const alwaysShow = new Checkbox(
             entity.displayPanelAlwaysShow,
-            "Always show text in 'Alt-mode'"
+            uiText("Always show text in 'Alt-mode'")
         )
         alwaysShow.position.set(12, connected ? 160 : 168)
         this.addChild(alwaysShow)
@@ -106,7 +107,7 @@ export class DisplayPanelEditor extends Editor {
         })
 
         if (connected) {
-            this.addLabel(12, 190, 'Conditions (read only):')
+            this.addLabel(12, 190, uiText('Conditions (read only):'))
             parameters.forEach((param, i) => {
                 const row = new Container()
                 row.position.set(12, 210 + i * ROW_HEIGHT)
@@ -137,12 +138,12 @@ export class DisplayPanelEditor extends Editor {
             return
         }
 
-        this.addLabel(140, 46, 'Icon:')
+        this.addLabel(140, 46, uiText('Icon:'))
         const icon = new DisplayPanelIcon(entity)
         icon.position.set(140, 65)
         this.addChild(icon)
 
-        this.addLabel(140, 110, 'Text:')
+        this.addLabel(140, 110, uiText('Text:'))
         const textInput = new TextInput(G.app.renderer, 150, entity.displayPanelText || '', 100)
         textInput.position.set(140, 129)
         this.addChild(textInput)

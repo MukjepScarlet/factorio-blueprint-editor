@@ -1,3 +1,4 @@
+import { uiText } from '../common/locale'
 import { UPDATE_PRIORITY } from 'pixi.js'
 import G from '../common/globals'
 import { Dialog } from './controls/Dialog'
@@ -14,7 +15,7 @@ const HEIGHT = LINK_Y + ROW_BUTTON_HEIGHT + PADDING
 
 /** See `ImportDialog.PLACEHOLDER`'s own doc comment - the same reason, the
  * other dialog. */
-export const PLACEHOLDER = 'The current blueprint is empty.'
+export const PLACEHOLDER = uiText('The current blueprint is empty.')
 
 /*
     How long to wait after the blueprint stops changing before re-encoding -
@@ -103,7 +104,7 @@ export class ExportDialog extends Dialog {
     }
 
     public constructor() {
-        super(WIDTH, HEIGHT, 'Export')
+        super(WIDTH, HEIGHT, uiText('Export'))
 
         this.m_TextInput = new TextInput(
             G.app.renderer,
@@ -142,8 +143,8 @@ export class ExportDialog extends Dialog {
             PADDING,
             LINK_Y,
             WIDTH,
-            'Copy link',
-            'Copies a link that opens this blueprint in the editor.',
+            uiText('Copy link'),
+            uiText('Copies a link that opens this blueprint in the editor.'),
             () => this.copyShareLink()
         )
 

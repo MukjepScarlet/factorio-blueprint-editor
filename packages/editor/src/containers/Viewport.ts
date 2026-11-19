@@ -92,11 +92,17 @@ export class Viewport {
         this.transform.translate(this.positionX, this.positionY)
     }
 
-    public centerViewPort(focusObjectSize: IPoint, offset: IPoint): void {
+    public centerViewPort(
+        focusObjectSize: IPoint,
+        offset: IPoint,
+        inset?: { top: number; bottom: number }
+    ): void {
         this.origTransform = new Matrix()
+        const top = Math.min(inset?.top ?? 0, this.viewPortSize.y * 0.2)
+        const bottom = Math.min(inset?.bottom ?? 0, this.viewPortSize.y * 0.25)
 
         this.positionX = -this.size.x / 2 + this.viewPortSize.x / 2 + offset.x
-        this.positionY = -this.size.y / 2 + this.viewPortSize.y / 2 + offset.y
+        this.positionY = -this.size.y / 2 + (this.viewPortSize.y + top - bottom) / 2 + offset.y
 
         this.scaleCenterX = this.size.x / 2 + -offset.x
         this.scaleCenterY = this.size.y / 2 + -offset.y
@@ -110,7 +116,7 @@ export class Viewport {
         */
         const zoom = Math.min(
             this.viewPortSize.x / focusObjectSize.x,
-            this.viewPortSize.y / focusObjectSize.y,
+            (this.viewPortSize.y - top - bottom) / focusObjectSize.y,
             ZOOM_MAX
         )
         this.scaleX = zoom

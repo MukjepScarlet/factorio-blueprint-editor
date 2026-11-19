@@ -389,12 +389,10 @@ editor
             editor.quickbarItems = quickbarItems
         }
 
-        if (workspace?.viewer) {
-            changeBookForIndexSelector = () => {}
-        } else {
-            registerActions()
-            changeBookForIndexSelector = initSettingsPane(editor, selectBookIndex).changeBook
-        }
+        if (!workspace) registerActions()
+        changeBookForIndexSelector = workspace
+            ? () => {}
+            : initSettingsPane(editor, selectBookIndex).changeBook
         if (workspace) {
             startupFinished = true
             workspace.ready(loadBp)
@@ -559,7 +557,12 @@ async function loadBp(bpOrBook: Blueprint | Book): Promise<void> {
  * naming `G.UI` instead of doing nothing.
  */
 function clipboardShortcutsBelongToCanvas(): boolean {
-    return startupFinished && document.activeElement === CANVAS && editor.openDialogCount === 0
+    return (
+        !workspace &&
+        startupFinished &&
+        document.activeElement === CANVAS &&
+        editor.openDialogCount === 0
+    )
 }
 
 document.addEventListener('copy', (e: ClipboardEvent) => {

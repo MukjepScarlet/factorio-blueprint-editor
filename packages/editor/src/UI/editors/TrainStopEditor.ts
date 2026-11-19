@@ -1,3 +1,4 @@
+import { uiText } from '../../common/locale'
 import { Entity } from '../../core/Entity'
 import { Checkbox } from '../controls/Checkbox'
 import { TextInput } from '../controls/TextInput'
@@ -9,14 +10,14 @@ export class TrainStopEditor extends Editor {
     public constructor(entity: Entity) {
         super(402, 171, entity)
 
-        this.addLabel(140, 46, 'Station Name:')
+        this.addLabel(140, 46, uiText('Station Name:'))
         // The length is arbitrary, but the Textbox doesn't work right without it
         const stationTextBox = new TextInput(G.app.renderer, 250, entity.station ?? '', 100)
         stationTextBox.position.set(140, 65)
         this.addChild(stationTextBox)
 
         const isLimitDefined = this.m_Entity.manualTrainsLimit !== undefined
-        const limitCheckBox = new Checkbox(isLimitDefined, 'Enable train limit')
+        const limitCheckBox = new Checkbox(isLimitDefined, uiText('Enable train limit'))
         limitCheckBox.position.set(140, 97)
         this.addChild(limitCheckBox)
 

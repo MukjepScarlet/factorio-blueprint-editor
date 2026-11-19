@@ -78,9 +78,9 @@ function luaString(text) {
     )
 }
 
-async function localeSource() {
+async function localeSource(requestedLanguage) {
     const entries = new Map()
-    for (const language of new Set(['en', values.locale])) {
+    for (const language of new Set(['en', requestedLanguage])) {
         for (const name of ['core', ...modules]) {
             const folder = join(data, name, 'locale', language)
             const files = await readdir(folder).catch(error => {
@@ -124,7 +124,6 @@ try {
     )
     await copyFile(join(source, 'control.lua'), join(modDir, 'scenarios/export-data/control.lua'))
     await copyFile(join(source, 'data-final-fixes.lua'), join(modDir, 'data-final-fixes.lua'))
-    await writeFile(join(modDir, 'locale.lua'), await localeSource())
     const config = join(temp, 'config.ini')
     await writeFile(
         config,
@@ -134,31 +133,56 @@ try {
             profile.replaceAll('\\', '/') +
             '\n'
     )
-    // The exporter scenario deliberately exits after writing its fresh dump.
-    const run = spawnSync(
-        exe,
-        [
-            '--config',
-            config,
-            '--mod-directory',
-            mods,
-            '--start-server-load-scenario',
-            'export-data/export-data',
-        ],
-        { cwd: temp, windowsHide: true, encoding: 'utf8', timeout: 300000 }
-    )
-    if (run.error) throw run.error
-    const raw = await readFile(join(profile, 'script-output/data.json'), 'utf8').catch(() => {
-        throw new Error('Factorio export failed.\n' + (run.stdout + run.stderr).slice(-3500))
-    })
-    const dataset = JSON.parse(raw)
-    if (!dataset.entities['space-platform-hub'] || !dataset.entities.recycler)
-        throw new Error('Incomplete Space Age prototype dump.')
-    dataset.fbeGameVersion = version
-    dataset.fbeAssetFormat = 'png'
-    const files = new Set(
-        Array.from(raw.matchAll(/"(__[\w-]+__\/[\w./-]+\.png)"/g), match => match[1])
-    )
+    const files = new Set()
+    const locales = {}
+    let dataset
+    for (const language of new Set([values.locale, 'zh-CN', 'en'])) {
+        await writeFile(join(modDir, 'locale.lua'), await localeSource(language))
+        const dump = join(profile, 'script-output/data.json')
+        await rm(dump, { force: true })
+        // The exporter scenario deliberately exits after writing its fresh dump.
+        const run = spawnSync(
+            exe,
+            [
+                '--config',
+                config,
+                '--mod-directory',
+                mods,
+                '--start-server-load-scenario',
+                'export-data/export-data',
+            ],
+            { cwd: temp, windowsHide: true, encoding: 'utf8', timeout: 300000 }
+        )
+        if (run.error) throw run.error
+        const raw = await readFile(dump, 'utf8').catch(() => {
+            throw new Error('Factorio export failed.\n' + (run.stdout + run.stderr).slice(-3500))
+        })
+        dataset = JSON.parse(raw)
+        if (!dataset.entities['space-platform-hub'] || !dataset.entities.recycler)
+            throw new Error('Incomplete Space Age prototype dump.')
+        dataset.fbeGameVersion = version
+        dataset.fbeAssetFormat = 'png'
+        dataset.fbeLocale = language
+        for (const match of raw.matchAll(/"(__[\w-]+__\/[\w./-]+\.png)"/g)) files.add(match[1])
+        locales[language] = language === values.locale ? 'data.json' : 'data.' + language + '.json'
+        await writeFile(join(next, locales[language]), JSON.stringify(dataset))
+    }
+    for (const shortcut of [
+        'copy',
+        'cut',
+        'paste',
+        'new-blueprint',
+        'new-deconstruction-planner',
+        'new-upgrade-planner',
+        'new-blueprint-book',
+        'tall-entities',
+        'undo',
+        'redo',
+        'alt-mode',
+        'import-string',
+    ]) {
+        files.add('__base__/graphics/icons/shortcut-toolbar/mip/' + shortcut + '-x56.png')
+    }
     for (const asset of files) {
         const [, name, relative] = /^__([\w-]+)__\/(.+)$/.exec(asset)
         if (!['core', ...modules].includes(name) || relative.split('/').includes('..'))
@@ -167,11 +191,17 @@ try {
         await mkdir(dirname(target), { recursive: true })
         await copyFile(join(data, name, relative), target, constants.COPYFILE_FICLONE)
     }
-    await writeFile(join(next, 'data.json'), JSON.stringify(dataset))
     await writeFile(
         join(next, marker),
         JSON.stringify(
-            { tool: 'fbe-local-data', version, modules, locale: values.locale, images: files.size },
+            {
+                tool: 'fbe-local-data',
+                version,
+                modules,
+                locale: values.locale,
+                locales,
+                images: files.size,
+            },
             null,
             2
         )

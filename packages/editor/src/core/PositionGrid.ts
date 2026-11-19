@@ -342,13 +342,20 @@ export class PositionGrid {
     }
 
     /** Returns the topmost entity covering the position, or undefined if it is empty */
-    public getEntityAtPosition(position: IPoint): Entity | undefined {
+    public getEntityAtPosition(
+        position: IPoint,
+        selectable?: (e: Entity) => boolean
+    ): Entity | undefined {
         const cell = this.grid.get(`${Math.floor(position.x)},${Math.floor(position.y)}`)
         if (cell) {
             if (typeof cell === 'number') {
-                return this.entityAt(cell)
+                const entity = this.entityAt(cell)
+                return !selectable || selectable(entity) ? entity : undefined
             } else {
-                return this.entityAt(cell[cell.length - 1])
+                for (let i = cell.length - 1; i >= 0; i--) {
+                    const entity = this.entityAt(cell[i])
+                    if (!selectable || selectable(entity)) return entity
+                }
             }
         }
         return undefined
@@ -356,9 +363,9 @@ export class PositionGrid {
 
     public getConnectionPointAtPosition(
         position: IPoint,
-        color: string
+        color: string,
+        entity = this.getEntityAtPosition(position)
     ): IEntityConnectionPoint | undefined {
-        const entity = this.getEntityAtPosition(position)
         if (entity === undefined) return undefined
         const rel_position = util.sumprod(position, -1, entity.position)
         for (let side = 1; side <= 10; side++) {

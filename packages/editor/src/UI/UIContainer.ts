@@ -84,6 +84,19 @@ export class UIContainer extends Container {
         return top
     }
 
+    public useWorkspaceHUD(): void {
+        for (const panel of [
+            this.quickbarPanel,
+            this.shortcutBar,
+            this.bookButton,
+            this.blueprintInfoButton,
+            this.debugContainer,
+            this.entityInfoPanel,
+        ]) {
+            if (panel.parent === this) this.removeChild(panel)
+        }
+    }
+
     public updateBookButton(): void {
         this.bookButton.visible = G.quickActions.getCurrentBook() !== undefined
     }

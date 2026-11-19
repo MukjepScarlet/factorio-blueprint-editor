@@ -1,3 +1,4 @@
+import { uiText } from '../common/locale'
 import { Container, Graphics, Rectangle, Text } from 'pixi.js'
 import type { Blueprint } from '../core/Blueprint'
 import {
@@ -35,7 +36,7 @@ const VP_H_MAX = 8 * PITCH
 const WIDTH = VP_X + VP_W + 16
 
 function plural(n: number, one: string, many: string): string {
-    return `${n} ${n === 1 ? one : many}`
+    return `${n} ${uiText(n === 1 ? one : many)}`
 }
 
 /** What a slot drew, read back off the display tree. See tests/bill-of-materials.spec.ts. */
@@ -142,11 +143,11 @@ export class BillOfMaterialsDialog extends Dialog {
         )
 
         const rows = new Container()
-        let contentHeight = addSection(rows, 0, 'Entities', materials.entities)
-        contentHeight += addSection(rows, contentHeight, 'Tiles', materials.tiles)
+        let contentHeight = addSection(rows, 0, uiText('Entities'), materials.entities)
+        contentHeight += addSection(rows, contentHeight, uiText('Tiles'), materials.tiles)
         const viewportHeight = Math.min(Math.max(contentHeight, HEADER_H), VP_H_MAX)
 
-        super(WIDTH, VP_Y + viewportHeight + 12, 'Bill of Materials')
+        super(WIDTH, VP_Y + viewportHeight + 12, uiText('Bill of Materials'))
 
         this.materials = materials
         this.m_Rows = rows
@@ -159,7 +160,7 @@ export class BillOfMaterialsDialog extends Dialog {
             12,
             40,
             entityCount === 0 && tileCount === 0
-                ? 'Nothing to build'
+                ? uiText('Nothing to build')
                 : `${plural(entityCount, 'entity', 'entities')}, ${plural(tileCount, 'tile', 'tiles')}`
         )
 

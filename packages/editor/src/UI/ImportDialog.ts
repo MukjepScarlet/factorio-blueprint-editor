@@ -1,3 +1,4 @@
+import { uiText } from '../common/locale'
 import G from '../common/globals'
 import { Dialog } from './controls/Dialog'
 import { TextInput } from './controls/TextInput'
@@ -24,7 +25,7 @@ const HEIGHT = APPEND_Y + ROW_BUTTON_HEIGHT + PADDING
 /** ImportDialog's and ExportDialog's textarea placeholders - the only thing
  * that tells their otherwise identically styled `<textarea>` elements apart
  * in the DOM, which is what tests/helpers/dialog-textareas.ts keys on. */
-export const PLACEHOLDER = 'Paste a blueprint string here...'
+export const PLACEHOLDER = uiText('Paste a blueprint string here...')
 
 /**
  * The game's own import-string field colour - sampled from a screenshot of
@@ -48,7 +49,7 @@ export class ImportDialog extends Dialog {
     private readonly m_TextInput: TextInput
 
     public constructor() {
-        super(WIDTH, HEIGHT, 'Import')
+        super(WIDTH, HEIGHT, uiText('Import'))
 
         this.m_TextInput = new TextInput(
             G.app.renderer,
@@ -86,7 +87,7 @@ export class ImportDialog extends Dialog {
             PADDING,
             ROW_Y,
             WIDTH,
-            'Paste',
+            uiText('Paste'),
             "Fills the field above with the clipboard's contents.",
             () => {
                 G.quickActions
@@ -105,8 +106,8 @@ export class ImportDialog extends Dialog {
             PADDING,
             REPLACE_Y,
             WIDTH,
-            'Replace',
-            'Replaces the whole blueprint with the one above.',
+            uiText('Replace'),
+            uiText('Replaces the whole blueprint with the one above.'),
             () => this.runImport(G.quickActions.importReplace)
         )
 
@@ -115,8 +116,8 @@ export class ImportDialog extends Dialog {
             PADDING,
             APPEND_Y,
             WIDTH,
-            'Append',
-            'Allows to add the one above on top of the current blueprint.',
+            uiText('Append'),
+            uiText('Allows to add the one above on top of the current blueprint.'),
             () => this.runImport(G.quickActions.importAppend)
         )
     }
@@ -147,7 +148,7 @@ export class ImportDialog extends Dialog {
     private runImport(action: (source: string) => Promise<boolean>): void {
         const text = this.m_TextInput.text
         if (text.trim() === '') {
-            G.logger({ text: 'Paste a blueprint string first.', type: 'warning' })
+            G.logger({ text: uiText('Paste a blueprint string first.'), type: 'warning' })
             return
         }
 

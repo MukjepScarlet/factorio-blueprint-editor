@@ -1,3 +1,4 @@
+import { uiText } from '../../../common/locale'
 import { FederatedPointerEvent } from 'pixi.js'
 import EventEmitter from 'eventemitter3'
 import G from '../../../common/globals'
@@ -47,7 +48,7 @@ export class DisplayPanelIcon extends Slot<undefined> {
         e.stopPropagation()
         if (e.button === 0) {
             G.UI.createInventory(
-                'Select Icon',
+                uiText('Select Icon'),
                 this.m_Entity.acceptedDisplayPanelIcons,
                 name => {
                     this.m_Entity.displayPanelIcon = {

@@ -1,3 +1,4 @@
+import { uiText } from '../common/locale'
 import { Container, Text } from 'pixi.js'
 import FD, {
     getModule,
@@ -53,8 +54,8 @@ function template(strings: TemplateStringsArray, ...keys: (number | string)[]) {
 }
 
 const entityInfoTemplate = template`
-Crafting speed: ${'craftingSpeed'} ${'speedMultiplier'}
-Power consumption: ${'energyUsage'} kW ${'energyMultiplier'}`
+${'craftingLabel'} ${'craftingSpeed'} ${'speedMultiplier'}
+${'powerLabel'} ${'energyUsage'} kW ${'energyMultiplier'}`
 
 const roundToTwo = (n: number): number => Math.round(n * 100) / 100
 const roundToFour = (n: number): number => Math.round(n * 10000) / 10000
@@ -106,7 +107,7 @@ export class EntityInfoPanel extends Panel {
         this.eventMode = 'none'
         this.visible = false
 
-        this.title = new Text({ text: 'Information', style: styles.dialog.title })
+        this.title = new Text({ text: uiText('Information'), style: styles.dialog.title })
         this.title.anchor.set(0.5, 0)
         this.title.position.set(super.width / 2, 2)
         this.addChild(this.title)
@@ -160,7 +161,7 @@ export class EntityInfoPanel extends Panel {
         this.visible = true
         let nextY = this.title.position.y + this.title.height + 10
 
-        this.m_EntityName.text = `Name: ${localisedName(FD.entities[entity.name])}`
+        this.m_EntityName.text = `${uiText('Name:')} ${localisedName(FD.entities[entity.name])}`
         this.m_EntityName.position.set(10, nextY)
         nextY = this.m_EntityName.position.y + this.m_EntityName.height + 10
 
@@ -235,6 +236,8 @@ export class EntityInfoPanel extends Panel {
 
             // Show modules effect and some others informations
             this.m_entityInfo.text = entityInfoTemplate({
+                craftingLabel: uiText('Crafting speed:'),
+                powerLabel: uiText('Power consumption:'),
                 craftingSpeed: roundToFour(newCraftingSpeed),
                 speedMultiplier: speed ? fmt(speed) : '',
                 energyUsage: roundToTwo(newEnergyUsage),
@@ -254,7 +257,7 @@ export class EntityInfoPanel extends Panel {
             // Show the original recipe
             this.m_RecipeContainer.addChild(
                 new Text({
-                    text: 'Recipe:',
+                    text: uiText('Recipe:'),
                     style: styles.dialog.label,
                 })
             )
@@ -272,7 +275,7 @@ export class EntityInfoPanel extends Panel {
             // Show recipe that takes entity effects into account
             this.m_RecipeIOContainer.addChild(
                 new Text({
-                    text: 'Recipe (takes entity effects into account):',
+                    text: uiText('Recipe (takes entity effects into account):'),
                     style: styles.dialog.label,
                 })
             )
@@ -361,9 +364,9 @@ export class EntityInfoPanel extends Panel {
                 destBeltSpeed: beltSpeedAt([0, tiles]),
             })
 
-            this.m_entityInfo.text = `Speed: ${roundToTwo(
+            this.m_entityInfo.text = `${uiText('Speed:')} ${roundToTwo(
                 speed
-            )} items/s\n> depends on what sits at each end`
+            )} ${uiText('items/s')}\n> ${uiText('depends on what sits at each end')}`
             this.m_entityInfo.position.set(10, nextY)
             nextY = this.m_entityInfo.position.y + this.m_entityInfo.height + 20
         }
@@ -371,7 +374,7 @@ export class EntityInfoPanel extends Panel {
         const beltData = entity.entityData
         if (isBelt(entity) && isTransportBeltConnectable(beltData)) {
             // Details for belts
-            this.m_entityInfo.text = `Speed: ${roundToTwo(beltThroughput(beltData.speed))} items/s`
+            this.m_entityInfo.text = `${uiText('Speed:')} ${roundToTwo(beltThroughput(beltData.speed))} ${uiText('items/s')}`
             this.m_entityInfo.position.set(10, nextY)
         }
     }

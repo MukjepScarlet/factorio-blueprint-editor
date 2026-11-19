@@ -645,6 +645,19 @@ export class EntityContainer {
         for (const s of this.entitySprites) {
             s.position.set(s.x + this.dragOffset.x, s.y + this.dragOffset.y)
         }
+        this.fullOpacity = this.m_Entity.isTall
+            ? this.entitySprites.map(sprite => sprite.alpha)
+            : []
+        this.setTallVisibility(G.BPC.isSelectableEntity(this.m_Entity))
         G.BPC.addEntitySprites(this.entitySprites, sort)
+    }
+
+    private fullOpacity: number[] = []
+
+    public setTallVisibility(visible: boolean): void {
+        this.fullOpacity.forEach((opacity, index) => {
+            this.entitySprites[index].alpha = opacity * (visible ? 1 : 0.18)
+        })
+        if (this.entityInfo) this.entityInfo.alpha = visible ? 1 : 0.18
     }
 }

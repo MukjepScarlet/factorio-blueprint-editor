@@ -16,7 +16,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { prepareGuiAssets } from './prepare-gui-assets.mjs'
 
-const version = '2.1.24'
+const version = '2.1.25'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const source = join(root, 'packages/exporter/src/export-data')
 const { values } = parseArgs({
@@ -27,7 +27,7 @@ const { values } = parseArgs({
     },
 })
 const installation = values['factorio-dir'] ?? process.env.FACTORIO_DIR
-if (!installation) throw new Error('Set --factorio-dir to your Factorio 2.1.24 installation.')
+if (!installation) throw new Error('Set --factorio-dir to your Factorio 2.1.25 installation.')
 const game = resolve(installation)
 const data = join(game, 'data')
 const exe = join(game, 'bin/x64', process.platform === 'win32' ? 'factorio.exe' : 'factorio')

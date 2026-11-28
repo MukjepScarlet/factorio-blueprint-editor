@@ -5,16 +5,6 @@
         <script>
             const editorQuery = new URLSearchParams(location.search)
             if (
-                window.parent === window &&
-                ['/fbe/', '/fbe/index.html'].includes(location.pathname)
-            ) {
-                document.documentElement.classList.add('workspace')
-                editorQuery.delete('embed')
-                editorQuery.delete('shell')
-                location.replace(
-                    '/editor.html' + (editorQuery.size ? '?' + editorQuery : '') + location.hash
-                )
-            } else if (
                 window.parent !== window &&
                 ['viewer', 'editor'].includes(editorQuery.get('embed'))
             ) {

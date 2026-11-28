@@ -48,20 +48,22 @@ const beaconTag = token => ({
 })
 
 export default defineConfig(async ({ command, mode }) => {
-    const embeddedBuild = mode === 'factorio-2.1.24'
-    const localGame = embeddedBuild || (command === 'build' && mode === 'production')
-    const gameData = localGame ? 'local-2.1.24' : 'output'
+    // `-basis` 后缀使用 exporter 输出的 GPU 压缩纹理 (data/output), 体积约为 PNG 数据集的 1/5
+    const basisBuild = mode.endsWith('-basis')
+    const embeddedBuild = mode.startsWith('factorio-')
+    const localGame = (embeddedBuild && !basisBuild) || (command === 'build' && mode === 'production')
+    const gameData = localGame ? 'local-2.1.25' : 'output'
     if (localGame) {
-        const file = new URL('../exporter/data/local-2.1.24/data.json', import.meta.url)
+        const file = new URL('../exporter/data/local-2.1.25/data.json', import.meta.url)
         const data = JSON.parse(
             await readFile(file, 'utf8').catch(() => {
                 throw new Error(
-                    'Prepare Factorio 2.1.24 with tools/prepare-local-data.mjs before building the local editor.'
+                    'Prepare Factorio 2.1.25 with tools/prepare-local-data.mjs before building the local editor.'
                 )
             })
         )
-        if (data.fbeGameVersion !== '2.1.24' || data.fbeAssetFormat !== 'png') {
-            throw new Error('Expected Factorio 2.1.24 game data and local PNG textures.')
+        if (data.fbeGameVersion !== '2.1.25' || data.fbeAssetFormat !== 'png') {
+            throw new Error('Expected Factorio 2.1.25 game data and local PNG textures.')
         }
     }
     const visualizerPlugin = process.env.VISUALIZE
